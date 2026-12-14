@@ -13,6 +13,14 @@ cp "$BUSYBOX" "$R/bin/busybox"
 ln -s busybox "$R/bin/sh"
 cp "$OUT/emsy_lcd.ko" "$R/emsy_lcd.ko"
 cp "$PROJ/test/vm/vm_tests.sh" "$R/tests/vm_tests.sh"
+
+# Known gpiolib splats of this kernel tree (see docs/invariants.md): every
+# lockdep_assert_held() inside gpiolib.c, plus its desc_set_label RCU check.
+GPIOLIB="${KSRC:-$HOME/emsy/linux}/drivers/gpio/gpiolib.c"
+{
+	grep -n 'lockdep_assert_held' "$GPIOLIB" | cut -d: -f1 | sed 's|^|at drivers/gpio/gpiolib.c:|; s|$| |'
+	grep -n 'rcu_replace_pointer(desc->label' "$GPIOLIB" | cut -d: -f1 | sed 's|^|drivers/gpio/gpiolib.c:|; s|$| suspicious rcu_dereference_protected|'
+} >"$R/tests/known_splats.txt"
 if [ -d "$PROJ/user/build/aarch64" ]; then
 	cp "$PROJ"/user/build/aarch64/* "$R/bin/" 2>/dev/null || true
 fi

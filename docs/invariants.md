@@ -27,11 +27,20 @@ Mutation check (2026-12-14): a `WARN_ON(1)` added to `emsy_lcd_probe` failed `sp
 That check first passed vacuously because the VM had no `awk`; fixed by installing every busybox applet
 and failing when `awk` is missing.
 
+| I6 | Every LCD bus transfer (`emsy_lcd_byte`) and the init sequence run with `lcd_lock` held | `lcd.c` | runtime (`lockdep_assert_held`, lockdep in VM) | tested; mutation (ioctl without the lock) caught by `splat_check` |
+
 ### Known kernel splats (not from this driver)
 
-Both come from gpiolib in `rpi-6.12.122` and are allow-listed by exact signature in `test/vm/vm_tests.sh`:
+gpiolib in `rpi-6.12.122` reports its own internal `lockdep_assert_held()` checks as failing on every GPIO
+access under PROVE_LOCKING (about 400 traces per VM run), even where its `gpio_chip_guard` holds the SRCU
+lock it asserts. `scripts/vm/build-initramfs.sh` generates `/tests/known_splats.txt` from the kernel source:
+the location of every `lockdep_assert_held` in `drivers/gpio/gpiolib.c`, plus the `desc_set_label` RCU check
+(`gpiolib.c:184 suspicious rcu_dereference_protected`). Splats at exactly those locations are ignored;
+any other splat fails the run. Cost: a real gpiolib-internal lock problem at those lines would be hidden.
 
-| Signature | When | Why it is not ours |
-|-----------|------|--------------------|
-| `WARNING ... gpiolib.c:455 gpiochip_add_data_with_key` | gpio-sim registering at boot, before our module loads | `lockdep_assert_held(&gpio_devices_lock)` inside gpiolib's own add path |
-| `suspicious RCU usage ... gpiolib.c:184` | first `devm_gpiod_get` | `desc_set_label` checks `lockdep_is_held(desc_lock)` while inside `scoped_guard(spinlock, &desc_lock)` |
+### Lessons from making the checks bite
+
+- busybox `dmesg` reads only the last 16 KB by default; with KASAN/lockdep traces the driver's own warning had
+  scrolled out and `splat_check` passed a known-bad mutant. Fixed: `dmesg -s 16777216`.
+- The 128 KB kernel log rolled over under the gpiolib noise. Fixed: `CONFIG_LOG_BUF_SHIFT=23` (8 MB), and
+  `splat_check` fails if the log no longer starts at "Booting Linux".

@@ -14,7 +14,8 @@ prove:
 cover:
 	@if [ -f test/unit/Makefile ]; then $(MAKE) -s -C test/unit cover; fi
 vm-test:
-	@if [ -f scripts/vm/run-tests.sh ]; then bash scripts/build-kernel.sh vm --module-only && bash scripts/vm/run-tests.sh; fi
+	@if [ -f user/Makefile ]; then $(MAKE) -s -C user; fi
+	@if [ -f scripts/vm/run-tests.sh ]; then bash scripts/build-kernel.sh vm --module-only >/dev/null && bash scripts/vm/run-tests.sh; fi
 pi:
 	@if [ -f scripts/verify-pi-build.sh ]; then bash scripts/build-kernel.sh pi-m && bash scripts/build-kernel.sh pi-y; fi
 bench:

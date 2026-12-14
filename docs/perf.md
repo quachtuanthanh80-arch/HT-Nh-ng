@@ -12,3 +12,4 @@ cold VM kernel build <= 15 min; warm (ccache) <= 3 min. Baseline: full arm64 def
 | 2026-12-14 | VM kernel cold build (tinyconfig + debug options, empty ccache) | 284 | 900 | yes |
 
 Full arm64 `defconfig` baseline: not measured on this machine; the loop it would replace is a full kernel build (tens of minutes) versus the 40 s driver-only loop above.
+| 2026-12-14 | VM kernel full rebuild, warm ccache (config change) | 54 | 180 | yes |
