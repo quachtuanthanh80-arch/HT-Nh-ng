@@ -23,7 +23,7 @@ done
 touch "$payload/modules-mod/lib/modules/6.12.0-emsy-mod/modules.dep" \
 	"$payload/modules-builtin/lib/modules/6.12.0-emsy-builtin/modules.builtin"
 
-# shellcheck disable=SC2329  # called through t()
+# shellcheck disable=SC2317,SC2329  # called through t() (old/new shellcheck codes)
 run_install() { PI_OUT="$payload" USER_BIN="$payload/bin" bash "$SD/install-sdcard.sh" "$boot"; }
 
 t install_first run_install
