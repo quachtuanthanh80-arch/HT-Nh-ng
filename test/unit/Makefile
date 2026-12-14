@@ -1,0 +1,33 @@
+# Host unit tests (gcc). `check` runs them; `cover` enforces 100 % line coverage.
+CC ?= gcc
+DRV := ../../driver/emsy_lcd
+USR := ../../user
+CFLAGS := -std=gnu11 -Wall -Wextra -Werror -O0 -g --coverage -I$(DRV) -I$(USR)
+B := build
+
+# test name -> sources under test
+SRC_test_lcd_text := $(DRV)/emsy_lcd_text.c
+SRC_test_debounce := $(DRV)/emsy_debounce.c
+SRC_test_ring     := $(DRV)/emsy_ring.c
+
+TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
+BINS := $(addprefix $(B)/,$(TESTS))
+
+.PHONY: check cover clean
+check: $(BINS)
+	@rm -f $(B)/*.gcda
+	@set -e; for t in $(BINS); do ./$$t; done
+
+$(B)/%: %.c check.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -o $@ $(abspath $<) $(abspath $(SRC_$*))
+
+# 100 % line coverage of every source under test.
+cover: check
+	@gcovr --root ../.. --object-directory $(B) --filter '../../(driver|user)/' \
+		--fail-under-line 100 --print-summary --txt $(B)/coverage.txt >/dev/null \
+		|| { cat $(B)/coverage.txt; exit 1; }
+	@tail -n 3 $(B)/coverage.txt
+
+clean:
+	rm -rf $(B)
