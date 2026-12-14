@@ -1,0 +1,27 @@
+# Property tests. Fixed-seed regressions (regressions.txt: "<test> <seed>") run first.
+CC ?= gcc
+DRV := ../../driver/emsy_lcd
+USR := ../../user
+CFLAGS := -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all -I$(DRV) -I$(USR)
+B := build
+
+SRC_prop_lcd_text := $(DRV)/emsy_lcd_text.c
+SRC_prop_debounce := $(DRV)/emsy_debounce.c
+SRC_prop_ring     := $(DRV)/emsy_ring.c
+
+PROPS := $(patsubst %.c,%,$(wildcard prop_*.c))
+BINS := $(addprefix $(B)/,$(PROPS))
+
+.PHONY: prop clean
+prop: $(BINS)
+	@set -e; if [ -s regressions.txt ]; then \
+		while read -r t s; do [ -n "$$t" ] && PROP_SEED=$$s ./$(B)/$$t >/dev/null; done < regressions.txt; fi
+	@set -e; for t in $(BINS); do ./$$t; done
+
+.SECONDEXPANSION:
+$(B)/%: %.c prop.h $$(SRC_$$*)
+	@mkdir -p $(B)
+	@$(CC) $(CFLAGS) -o $@ $< $(SRC_$*)
+
+clean:
+	rm -rf $(B)

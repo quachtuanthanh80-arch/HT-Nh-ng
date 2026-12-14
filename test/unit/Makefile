@@ -18,7 +18,8 @@ check: $(BINS)
 	@rm -f $(B)/*.gcda
 	@set -e; for t in $(BINS); do ./$$t; done
 
-$(B)/%: %.c check.h
+.SECONDEXPANSION:
+$(B)/%: %.c check.h $$(SRC_$$*)
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -o $@ $(abspath $<) $(abspath $(SRC_$*))
 

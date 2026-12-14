@@ -10,7 +10,7 @@ check:
 prop:
 	@if [ -f test/prop/Makefile ]; then $(MAKE) -s -C test/prop prop; fi
 prove:
-	@if [ -f test/proofs/Makefile ]; then $(MAKE) -s -C test/proofs prove; fi
+	@if [ -f test/proofs/run-proofs.sh ]; then bash test/proofs/run-proofs.sh; fi
 cover:
 	@if [ -f test/unit/Makefile ]; then $(MAKE) -s -C test/unit cover; fi
 vm-test:
