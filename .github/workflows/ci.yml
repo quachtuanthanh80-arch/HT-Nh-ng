@@ -30,8 +30,20 @@ jobs:
           key: linux-rpi-6.12.y-v1
       - name: Install tools and kernel source
         run: bash scripts/setup-wsl.sh --no-busybox
+      - name: Tool versions
+        run: |
+          for t in gcc cppcheck shellcheck cbmc gcovr; do printf '%s: ' "$t"; "$t" --version | head -n 1; done
       - name: Gates
-        run: make -s fast
+        run: |
+          set +e
+          make -s fast 2>&1 | tee gates.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            # one annotation with the tail of the log: readable through the public API
+            msg=$(grep -vE '^(PASS|PROVED) ' gates.log | tail -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=make fast failed::$msg"
+          fi
+          exit "$rc"
       - name: Bug -> test rule
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
