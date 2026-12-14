@@ -41,6 +41,77 @@ lcd_test_nobuttons() { lcd_test --no-buttons; }
 glyph_cgram_addr() { xfer_clear && lcd_test --no-buttons >/dev/null && grep -qx 'C 78' "$XFER"; }
 dev_mode() { [ "$(stat -c %a /dev/lcd)" = 666 ]; }
 
+# --- buttons: bank0 lines 8..11 = UP, DOWN, OK, BACK; "d" presses (pull-down), "u" releases ---
+# btn_dump prints "button pressed timestamp_ns"; fields() keeps the first two.
+fields() { cut -d' ' -f1,2; }
+drain_is() { btn_dump --drain | fields >/tmp/got && printf '%s\n' "$@" | diff - /tmp/got; }
+drain_empty() { [ -z "$(btn_dump --drain)" ]; }
+
+press_release() {
+	btn_dump -n 2 -t 3000 >/tmp/pr &
+	bp=$!
+	sleep 0.3
+	sim_bounce 8 d:100 && sim_bounce 8 u:100
+	wait "$bp" || return 1
+	fields </tmp/pr >/tmp/pr2 && printf '0 1\n0 0\n' | diff - /tmp/pr2
+}
+# Five edges as fast as the VM can make them. On real hardware that is one press.
+# The debug VM can stretch them past the 20 ms window, so the rule checked is the
+# spec's: first event is the press, any later event comes >= 20 ms after it,
+# and the button ends up pressed.
+bounce_single_press() {
+	sim_bounce 9 dudud:0
+	sleep 0.1
+	btn_dump --drain >/tmp/bo
+	cat /tmp/bo
+	awk 'NR == 1 { if ($1 != 1 || $2 != 1) bad = 1; t0 = $3 }
+	     NR > 1 && $3 - t0 < 20000000 { bad = 1 }
+	     { last = $2 }
+	     END { if (NR == 0 || last != 1) bad = 1; exit bad }' /tmp/bo
+	first=$?
+	sim_bounce 9 u:100
+	drain_is '1 0' && [ "$first" -eq 0 ]
+}
+short_tap() { sim_bounce 10 du:5 && sleep 0.1 && drain_is '2 1' '2 0'; }
+overflow_keeps_newest() {
+	drain_empty || return 1
+	sim_bounce 11 dudududududududududududududududududududu:40 || return 1
+	sleep 0.1
+	btn_dump --drain >/tmp/of
+	[ "$(wc -l </tmp/of)" -eq 32 ] && tail -n 1 /tmp/of | fields | grep -qx '3 0'
+}
+timestamps_monotonic() {
+	[ -s /tmp/pr ] && [ -s /tmp/of ] || return 1
+	awk 'NR > 1 && $3 < prev { bad = 1 } $3 == 0 { bad = 1 } { prev = $3 } END { exit bad }' /tmp/pr /tmp/of
+}
+# The shell itself holds /dev/buttons open on fd 3, like a running lcd_menu would.
+busy_message() {
+	exec 3</dev/buttons || return 1
+	lcd_test --no-buttons >/tmp/bm 2>&1
+	rc=$?
+	exec 3<&-
+	echo "lcd_test rc=$rc"
+	cat /tmp/bm
+	[ "$rc" -eq 3 ] && grep -q '/dev/buttons busy: stop lcd-menu first (sudo systemctl stop lcd-menu)' /tmp/bm
+}
+# wait (up to 10 s) until file $1 contains $2
+wait_for() { i=0; while ! grep -q "$2" "$1" 2>/dev/null; do i=$((i + 1)); [ "$i" -gt 100 ] && return 1; sleep 0.1; done; }
+lcd_test_interactive() {
+	lcd_test >/tmp/lt 2>&1 &
+	lp=$!
+	for b in "UP 8" "DOWN 9" "OK 10" "BACK 11"; do
+		name=${b% *}
+		line=${b#* }
+		wait_for /tmp/lt "Bam $name" || { kill "$lp"; cat /tmp/lt; return 1; }
+		sim_bounce "$line" du:60
+	done
+	wait "$lp" || { cat /tmp/lt; return 1; }
+	grep -q 'PASS btn_back' /tmp/lt
+}
+rmmod_insmod() {
+	rmmod emsy_lcd && [ ! -e /dev/lcd ] && insmod /emsy_lcd.ko && [ -e /dev/buttons ] && [ -e /dev/lcd ]
+}
+
 # --- tests (later tasks append above this line) ---
 t probe_ok probe_ok
 t init_sequence init_sequence
@@ -50,6 +121,14 @@ t write_overflow write_overflow
 t dev_mode dev_mode
 t lcd_test_nobuttons lcd_test_nobuttons
 t glyph_cgram_addr glyph_cgram_addr
+t press_release press_release
+t bounce_single_press bounce_single_press
+t short_tap short_tap
+t overflow_keeps_newest overflow_keeps_newest
+t timestamps_monotonic timestamps_monotonic
+t busy_message busy_message
+t lcd_test_interactive lcd_test_interactive
+t rmmod_insmod rmmod_insmod
 
 # --- must stay last: no kernel splat may have happened during the run ---
 splat_check() {

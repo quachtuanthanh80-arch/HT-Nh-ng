@@ -3,12 +3,19 @@
 #ifndef EMSY_LCD_PRIV_H
 #define EMSY_LCD_PRIV_H
 
+#include <linux/atomic.h>
 #include <linux/device.h>
 #include <linux/gpio/consumer.h>
 #include <linux/miscdevice.h>
 #include <linux/mutex.h>
+#include <linux/spinlock.h>
+#include <linux/wait.h>
+#include <linux/workqueue.h>
 
+#include "emsy_debounce.h"
+#include "emsy_lcd.h"
 #include "emsy_lcd_text.h"
+#include "emsy_ring.h"
 
 struct dentry;
 
@@ -18,6 +25,17 @@ struct dentry;
 struct emsy_xfer {
 	char kind;
 	u8 val;
+};
+
+struct emsy_lcd;
+
+struct emsy_btn {
+	struct emsy_lcd *p;
+	u8 id;				/* EMSY_BTN_* */
+	int irq;
+	u64 edge_ns;			/* written by the hard IRQ handler */
+	struct debounce db;		/* protected by btn_lock */
+	struct delayed_work settle;	/* re-reads the level when the window ends */
 };
 
 struct emsy_lcd {
@@ -35,6 +53,15 @@ struct emsy_lcd {
 	struct emsy_xfer xfer[EMSY_XFER_LOG];
 	unsigned int xfer_head;		/* oldest entry */
 	unsigned int xfer_count;
+
+	/* buttons */
+	struct emsy_btn btn[EMSY_BTN_COUNT];
+	struct mutex btn_lock;		/* debounce state */
+	spinlock_t ring_lock;		/* ring */
+	struct emsy_ring ring;
+	wait_queue_head_t wq;
+	atomic_t btn_open;		/* single opener */
+	struct miscdevice btn_misc;
 };
 
 int emsy_lcd_setup(struct emsy_lcd *p);

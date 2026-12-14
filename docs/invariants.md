@@ -44,3 +44,17 @@ any other splat fails the run. Cost: a real gpiolib-internal lock problem at tho
   scrolled out and `splat_check` passed a known-bad mutant. Fixed: `dmesg -s 16777216`.
 - The 128 KB kernel log rolled over under the gpiolib noise. Fixed: `CONFIG_LOG_BUF_SHIFT=23` (8 MB), and
   `splat_check` fails if the log no longer starts at "Booting Linux".
+
+## Buttons (Task 6)
+
+| ID | Invariant | Code | Verified by | Status |
+|----|-----------|------|-------------|--------|
+| I7 | Nothing that can sleep runs in the hard IRQ handler (it only stores `ktime_get_ns()`) | `buttons.c` | runtime (lockdep wait-context, DEBUG_ATOMIC_SLEEP) | tested; mutant (`gpiod_get_value_cansleep` in the hard handler) caught: lockdep "invalid wait context" + VM hang fails the run |
+| I9 | `rmmod` then `insmod` leaves no leak or use-after-free | `core.c`, `lcd.c`, `buttons.c` | runtime (KASAN, kmemleak) + VM `rmmod_insmod` | tested |
+| I11 | A tap shorter than the 20 ms window still produces its release (settle work re-reads the level) | `buttons.c` + `emsy_debounce.c` | VM `short_tap`, property P2, proof I3 | tested; mutant (no settle work) caught by `short_tap`, `bounce_single_press`, `lcd_test_interactive` |
+| I12 | Edges inside the window after an accepted edge produce no event; a later event is >= 20 ms after it | `buttons.c` | VM `bounce_single_press` (timestamp rule, robust to VM latency), property P2 | tested |
+| I13 | Queue keeps the newest 32 events; timestamps non-decreasing and non-zero | `buttons.c`, `emsy_ring.c` | VM `overflow_keeps_newest`, `timestamps_monotonic`, proof I5, property P3 | tested |
+| I14 | Single opener: a second `open("/dev/buttons")` gets EBUSY; empty non-blocking read gets EAGAIN; a read smaller than one event gets EINVAL | `buttons.c` | `lcd_test` (`buttons_busy`, `buttons_nonblock`, `buttons_short_read`), VM `busy_message` | tested |
+
+Test-side bugs found while making these checks honest: `timestamps_monotonic` passed on empty input
+(now requires data); `busy_message` raced its own helper process (the shell now holds the device on fd 3).
