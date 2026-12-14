@@ -58,3 +58,15 @@ any other splat fails the run. Cost: a real gpiolib-internal lock problem at tho
 
 Test-side bugs found while making these checks honest: `timestamps_monotonic` passed on empty input
 (now requires data); `busy_message` raced its own helper process (the shell now holds the device on fd 3).
+
+## Userspace logic (Task 7)
+
+| ID | Invariant | Code | Verified by | Status |
+|----|-----------|------|-------------|--------|
+| I8 | `cpu_percent` returns 0..100 for every pair of 64-bit samples, with no overflow and no division by zero | `user/sysstat.c` | proof (`i8_cpu_percent`), property P6 | proved; mutant (plain `part * 100 / whole`) caught by CBMC: unsigned overflow |
+| I10 | `bar_render(cells <= 16, any int percent)` writes exactly `cells` bytes, each ' ' or glyph 1..5 | `user/bars.c` | proof (`i10_bar_render`) | proved |
+| P4 | Lit fifths of a bar never decrease as the percentage grows | `user/bars.c` | property (`prop_bars`) | tested |
+| P5 | Reaction: `last_ms` only changes on a press stamped at/after the moment "BAM!" was shown; `best_ms` is the minimum; GO only after `react_shown` | `user/reaction.c` | property (`prop_reaction`), `test_react_press_before_shown_is_early` | tested; mutant (no "press before shown -> early" branch) caught by both, it reported 4154504675 ms |
+| P6 | Any samples, including counters going backwards, give 0..100; backwards or stalled counters give 0 | `user/sysstat.c` | property (`prop_sysstat`) | tested |
+| P7 | Menu selection stays in 0..2; BACK from any screen returns to the menu | `user/menu.c` | property (`prop_menu`) | tested |
+| P8 | Applying `screen_diff(old, new)` to old gives new; writes stay in 16 columns, <= 8 writes, no write carries more than 2 unchanged cells | `user/screen.c` | property (`prop_screen`) | tested |

@@ -9,6 +9,12 @@ B := build
 SRC_test_lcd_text := $(DRV)/emsy_lcd_text.c
 SRC_test_debounce := $(DRV)/emsy_debounce.c
 SRC_test_ring     := $(DRV)/emsy_ring.c
+SRC_test_sysstat  := $(USR)/sysstat.c
+SRC_test_bars     := $(USR)/bars.c
+SRC_test_menu     := $(USR)/menu.c
+SRC_test_reaction := $(USR)/reaction.c
+SRC_test_clockfmt := $(USR)/clockfmt.c
+SRC_test_screen   := $(USR)/screen.c
 
 TESTS := $(patsubst %.c,%,$(wildcard test_*.c))
 BINS := $(addprefix $(B)/,$(TESTS))

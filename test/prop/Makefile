@@ -8,6 +8,11 @@ B := build
 SRC_prop_lcd_text := $(DRV)/emsy_lcd_text.c
 SRC_prop_debounce := $(DRV)/emsy_debounce.c
 SRC_prop_ring     := $(DRV)/emsy_ring.c
+SRC_prop_bars     := $(USR)/bars.c
+SRC_prop_reaction := $(USR)/reaction.c
+SRC_prop_sysstat  := $(USR)/sysstat.c
+SRC_prop_menu     := $(USR)/menu.c
+SRC_prop_screen   := $(USR)/screen.c
 
 PROPS := $(patsubst %.c,%,$(wildcard prop_*.c))
 BINS := $(addprefix $(B)/,$(PROPS))
