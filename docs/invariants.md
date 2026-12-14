@@ -18,3 +18,20 @@ A `fix` commit must add or update a row here (enforced by `scripts/ci/check-fix-
 
 Mutation check (2026-12-14): `col >= 16` -> `col > 16` in `lcd_text_step` was caught by I1 (CBMC), P1 and `test_text_overflow_dropped`.
 It also exposed that test binaries were not rebuilt when the code under test changed (fixed in the test Makefiles).
+
+## Runtime checks in the QEMU debug kernel
+
+The VM kernel runs with lockdep (PROVE_LOCKING), DEBUG_ATOMIC_SLEEP, KASAN, kmemleak and DEBUG_OBJECTS.
+`splat_check` (last VM test) fails the run on any BUG/WARNING/KASAN/lockdep report or kmemleak leak.
+Mutation check (2026-12-14): a `WARN_ON(1)` added to `emsy_lcd_probe` failed `splat_check`.
+That check first passed vacuously because the VM had no `awk`; fixed by installing every busybox applet
+and failing when `awk` is missing.
+
+### Known kernel splats (not from this driver)
+
+Both come from gpiolib in `rpi-6.12.122` and are allow-listed by exact signature in `test/vm/vm_tests.sh`:
+
+| Signature | When | Why it is not ours |
+|-----------|------|--------------------|
+| `WARNING ... gpiolib.c:455 gpiochip_add_data_with_key` | gpio-sim registering at boot, before our module loads | `lockdep_assert_held(&gpio_devices_lock)` inside gpiolib's own add path |
+| `suspicious RCU usage ... gpiolib.c:184` | first `devm_gpiod_get` | `desc_set_label` checks `lockdep_is_held(desc_lock)` while inside `scoped_guard(spinlock, &desc_lock)` |

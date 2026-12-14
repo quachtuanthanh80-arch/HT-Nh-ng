@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0
+config EMSY_LCD
+	tristate "HCMUTE EMSY HD44780 16x2 LCD and 4-button driver"
+	depends on GPIOLIB && OF
+	help
+	  Drives an HD44780-compatible 16x2 character LCD in 4-bit mode and
+	  four push buttons, all on GPIO lines described by the device tree
+	  (compatible "hcmute,emsy-lcd"). Text and commands go through
+	  /dev/lcd; debounced, timestamped button events come from
+	  /dev/buttons.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called emsy_lcd.

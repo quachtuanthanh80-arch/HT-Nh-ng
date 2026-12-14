@@ -19,4 +19,17 @@ if [ ! -d "$KSRC/.git" ]; then
 	mkdir -p "$(dirname "$KSRC")"
 	git clone --depth=1 --branch rpi-6.12.y https://github.com/raspberrypi/linux "$KSRC"
 fi
-echo "setup ok: $(make -s -C "$KSRC" kernelversion)"
+echo "kernel source: $(make -s -C "$KSRC" kernelversion)"
+
+# Static aarch64 busybox for the QEMU initramfs (the distro busybox is x86_64).
+BB=${BB:-$HOME/emsy/busybox}
+if [ ! -x "$BB/busybox" ] || ! file "$BB/busybox" | grep -q 'ARM aarch64'; then
+	[ -d "$BB/.git" ] || git clone --depth=1 --branch 1_37_0 https://git.busybox.net/busybox "$BB"
+	make -C "$BB" -s defconfig
+	sed -i -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
+		-e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' \
+		-e 's/^CONFIG_SHA1_HWACCEL=y/# CONFIG_SHA1_HWACCEL is not set/' \
+		-e 's/^CONFIG_SHA256_HWACCEL=y/# CONFIG_SHA256_HWACCEL is not set/' "$BB/.config"
+	make -C "$BB" -s CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" busybox
+fi
+echo "busybox: $(file -b "$BB/busybox" | cut -d, -f1-2)"
