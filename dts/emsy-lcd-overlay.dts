@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * EMSY LCD 16x2 (4-bit) + 4 buttons on Raspberry Pi 3/4 (BCM numbering).
+ * Enable with "dtoverlay=emsy-lcd" in config.txt.
+ *
+ *   LCD RS GPIO5 (pin 29)   E GPIO6 (31)   D4 GPIO13 (33)  D5 GPIO19 (35)
+ *       D6 GPIO26 (37)      D7 GPIO21 (40) RW -> GND
+ *   Buttons to GND: UP GPIO17 (11)  DOWN GPIO27 (13)  OK GPIO22 (15)  BACK GPIO23 (16)
+ */
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			emsy_lcd: emsy-lcd {
+				compatible = "hcmute,emsy-lcd";
+				rs-gpios = <&gpio 5 GPIO_ACTIVE_HIGH>;
+				enable-gpios = <&gpio 6 GPIO_ACTIVE_HIGH>;
+				data-gpios = <&gpio 13 GPIO_ACTIVE_HIGH>,
+					     <&gpio 19 GPIO_ACTIVE_HIGH>,
+					     <&gpio 26 GPIO_ACTIVE_HIGH>,
+					     <&gpio 21 GPIO_ACTIVE_HIGH>;
+				button-gpios = <&gpio 17 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+					       <&gpio 27 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+					       <&gpio 22 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>,
+					       <&gpio 23 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+				status = "okay";
+			};
+		};
+	};
+};

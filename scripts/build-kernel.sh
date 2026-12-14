@@ -2,6 +2,8 @@
 # Builds a kernel for one target, always from ~/emsy/linux with the driver synced in.
 #   vm               tinyconfig + scripts/vm/vm.config (QEMU, debug options, EMSY_LCD=m)
 #   vm --module-only rebuild only drivers/misc/emsy_lcd (W=1, sparse); fails on any warning
+#   pi-m             Raspberry Pi 3/4 64-bit kernel, EMSY_LCD=m  -> out/pi/kernel8-mod.img
+#   pi-y             Raspberry Pi 3/4 64-bit kernel, EMSY_LCD=y  -> out/pi/kernel8-builtin.img
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"
 KSRC=${KSRC:-$HOME/emsy/linux}
@@ -59,6 +61,35 @@ vm)
 	"${MK[@]}" Image modules
 	cp "$B/arch/arm64/boot/Image" "$PROJ/out/vm/"
 	build_module
+	;;
+pi-m | pi-y)
+	gpiolib_restore
+	OUT="$PROJ/out/pi"
+	mkdir -p "$OUT/overlays"
+	if [ "$TARGET" = pi-m ]; then
+		suffix=mod
+		emsy=--module
+	else
+		suffix=builtin
+		emsy=--enable
+	fi
+	"${MK[@]}" bcm2711_defconfig >/dev/null
+	"$KSRC/scripts/config" --file "$B/.config" --set-str LOCALVERSION "-emsy-$suffix" "$emsy" EMSY_LCD
+	"${MK[@]}" olddefconfig >/dev/null
+	"${MK[@]}" Image modules dtbs
+	# our directory again with W=1 + sparse; verify-pi-build.sh reads this log
+	"${MK[@]}" W=1 C=2 drivers/misc/emsy_lcd/ >"$B/emsy_lcd-build.log" 2>&1
+	cp "$B/arch/arm64/boot/Image" "$OUT/kernel8-$suffix.img"
+	mods="$OUT/modules-$suffix"
+	rm -rf -- "${mods:?}"
+	"${MK[@]}" INSTALL_MOD_PATH="$mods" INSTALL_MOD_STRIP=1 modules_install >/dev/null
+	if [ "$TARGET" = pi-m ]; then
+		# keep the module out of the auto-load tree: the demo loads it by hand
+		ko=$(find "$mods" -name 'emsy_lcd.ko*' | head -n 1)
+		mv "$ko" "$OUT/emsy_lcd.ko"
+	fi
+	cpp -nostdinc -I "$KSRC/include" -undef -x assembler-with-cpp "$PROJ/dts/emsy-lcd-overlay.dts" |
+		dtc -q -@ -I dts -O dtb -o "$OUT/overlays/emsy-lcd.dtbo" -
 	;;
 *)
 	gpiolib_restore
