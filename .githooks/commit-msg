@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Bug -> test rule for the commit being made.
+exec bash scripts/ci/check-fix-has-test.sh --msg "$1"
