@@ -31,12 +31,19 @@ and failing when `awk` is missing.
 
 ### Known kernel splats (not from this driver)
 
-gpiolib in `rpi-6.12.122` reports its own internal `lockdep_assert_held()` checks as failing on every GPIO
-access under PROVE_LOCKING (about 400 traces per VM run), even where its `gpio_chip_guard` holds the SRCU
-lock it asserts. `scripts/vm/build-initramfs.sh` generates `/tests/known_splats.txt` from the kernel source:
-the location of every `lockdep_assert_held` in `drivers/gpio/gpiolib.c`, plus the `desc_set_label` RCU check
-(`gpiolib.c:184 suspicious rcu_dereference_protected`). Splats at exactly those locations are ignored;
-any other splat fails the run. Cost: a real gpiolib-internal lock problem at those lines would be hidden.
+gpiolib in `rpi-6.12.122` reports its own `lockdep_assert_held(&gc->gpiodev->srcu)` as failing on every
+GPIO access under PROVE_LOCKING (about 900 traces per VM run, from insmod, sh and lcd_test alike), although
+every caller holds that SRCU through `gpio_chip_guard`. The traces cost ~7 ms each under KASAN, made the VM
+run take 115 s and rolled the 8 MB log over. `scripts/build-kernel.sh vm` therefore comments out those three
+asserts in the VM build only (Pi builds restore the pristine file; without LOCKDEP they are empty anyway).
+
+`scripts/vm/build-initramfs.sh` still generates `/tests/known_splats.txt` from the kernel source: the location
+of every remaining `lockdep_assert_held` in `drivers/gpio/gpiolib.c` (the `gpio_devices_lock` one at boot)
+plus the `desc_set_label` RCU check (`gpiolib.c:184 suspicious rcu_dereference_protected`). Splats at exactly
+those locations are ignored; any other splat fails the run. Cost: a real gpiolib-internal lock problem at
+those lines would be hidden.
+
+Mutation (2026-12-14): an unfreed `kmalloc` in `emsy_lcd_probe` was reported by kmemleak and failed `splat_check`.
 
 ### Lessons from making the checks bite
 

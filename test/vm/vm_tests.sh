@@ -108,6 +108,36 @@ lcd_test_interactive() {
 	wait "$lp" || { cat /tmp/lt; return 1; }
 	grep -q 'PASS btn_back' /tmp/lt
 }
+# --- lcd_menu ---
+# The debug VM is slow (~50 ms per LCD byte), so wait for what was drawn, not for a fixed time.
+tap() { sim_bounce "$1" d:60 && sim_bounce "$1" u:60; }
+wait_xfer() { i=0; while ! grep -qx "$1" "$XFER"; do i=$((i + 1)); [ "$i" -gt 150 ] && return 1; sleep 0.1; done; }
+start_menu() { xfer_clear; lcd_menu & mp=$!; wait_xfer 'D 3E' || { echo "menu never drew '>'"; return 1; }; }
+stop_menu() { kill "$mp" 2>/dev/null; wait "$mp" 2>/dev/null; }
+
+menu_smoke() {
+	start_menu || { stop_menu; return 1; }
+	tap 9 && tap 10 # DOWN, OK -> resources
+	ok=0
+	wait_xfer 'D 43' && wait_xfer 'D 50' && wait_xfer 'D 55' && ok=1 # "CPU"
+	tap 11 # BACK
+	stop_menu
+	[ "$ok" -eq 1 ] || { echo "CPU line not drawn"; tail -n 40 "$XFER"; return 1; }
+}
+menu_idle_quiet() {
+	start_menu || { stop_menu; return 1; }
+	tap 10 # OK on item 1 -> clock
+	wait_xfer 'D 3A' || { stop_menu; echo "clock never drawn"; return 1; } # ':'
+	sleep 0.5
+	xfer_clear
+	sleep 2
+	d=$(grep -c '^D ' "$XFER")
+	tap 11
+	stop_menu
+	echo "data bytes in 2 s: $d"
+	[ "$d" -ge 1 ] && [ "$d" -le 16 ]
+}
+
 rmmod_insmod() {
 	rmmod emsy_lcd && [ ! -e /dev/lcd ] && insmod /emsy_lcd.ko && [ -e /dev/buttons ] && [ -e /dev/lcd ]
 }
@@ -128,13 +158,15 @@ t overflow_keeps_newest overflow_keeps_newest
 t timestamps_monotonic timestamps_monotonic
 t busy_message busy_message
 t lcd_test_interactive lcd_test_interactive
+t menu_smoke menu_smoke
+t menu_idle_quiet menu_idle_quiet
 t rmmod_insmod rmmod_insmod
 
 # --- must stay last: no kernel splat may have happened during the run ---
 splat_check() {
 	if [ -w /sys/kernel/debug/kmemleak ]; then
 		echo scan >/sys/kernel/debug/kmemleak
-		sleep 6
+		sleep 1
 		echo scan >/sys/kernel/debug/kmemleak
 		cat /sys/kernel/debug/kmemleak >/tmp/kmemleak
 	else

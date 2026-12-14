@@ -1,0 +1,12 @@
+[Unit]
+Description=EMSY LCD menu demo (clock, CPU/RAM bars, reaction test)
+# keep retrying: with the module kernel /dev/lcd appears only after insmod
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/bin/lcd_menu
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
