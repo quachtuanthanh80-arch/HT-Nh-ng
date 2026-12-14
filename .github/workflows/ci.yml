@@ -28,8 +28,8 @@ jobs:
         with:
           path: ~/emsy/linux
           key: linux-rpi-6.12.y-v1
-      - name: Install tools, kernel source, busybox
-        run: bash scripts/setup-wsl.sh
+      - name: Install tools and kernel source
+        run: bash scripts/setup-wsl.sh --no-busybox
       - name: Gates
         run: make -s fast
       - name: Bug -> test rule
@@ -97,7 +97,7 @@ jobs:
           key: pi-${{ github.sha }}
           restore-keys: pi-
       - name: Install tools and kernel source
-        run: bash scripts/setup-wsl.sh
+        run: bash scripts/setup-wsl.sh --no-busybox
       - name: Build Pi kernels
         run: make -s pi && bash scripts/verify-pi-build.sh
       - name: Userspace tools
