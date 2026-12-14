@@ -1,0 +1,111 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 18 * * *" # nightly: fresh property-test seeds
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROP_ITERS: "100000"
+
+jobs:
+  fast:
+    name: lint, unit, properties, proofs, coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Cache kernel source
+        uses: actions/cache@v4
+        with:
+          path: ~/emsy/linux
+          key: linux-rpi-6.12.y-v1
+      - name: Install tools, kernel source, busybox
+        run: bash scripts/setup-wsl.sh
+      - name: Gates
+        run: make -s fast
+      - name: Bug -> test rule
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          elif [ -z "${{ github.event.before }}" ] || [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            range="origin/main..HEAD"
+          else
+            range="${{ github.event.before }}..${{ github.sha }}"
+          fi
+          bash scripts/ci/check-fix-has-test.sh "$range"
+
+  vm:
+    name: driver in QEMU (lockdep, KASAN, kmemleak)
+    needs: fast
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache kernel source
+        uses: actions/cache@v4
+        with:
+          path: ~/emsy/linux
+          key: linux-rpi-6.12.y-v1
+      - name: Cache ccache and busybox
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ccache
+            ~/emsy/busybox
+          key: vm-${{ hashFiles('scripts/vm/vm.config') }}-${{ github.sha }}
+          restore-keys: vm-${{ hashFiles('scripts/vm/vm.config') }}-
+      - name: Install tools, kernel source, busybox
+        run: bash scripts/setup-wsl.sh
+      - name: Build VM kernel
+        run: bash scripts/build-kernel.sh vm
+      - name: VM tests
+        run: make -s vm-test
+      - name: Keep the QEMU log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-log
+          path: out/vm/qemu.log
+
+  pi:
+    name: Pi kernels + SD payload
+    needs: fast
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache kernel source
+        uses: actions/cache@v4
+        with:
+          path: ~/emsy/linux
+          key: linux-rpi-6.12.y-v1
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: pi-${{ github.sha }}
+          restore-keys: pi-
+      - name: Install tools and kernel source
+        run: bash scripts/setup-wsl.sh
+      - name: Build Pi kernels
+        run: make -s pi && bash scripts/verify-pi-build.sh
+      - name: Userspace tools
+        run: make -s -C user
+      - name: Upload SD payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: emsy-pi-payload
+          path: |
+            out/pi/
+            user/build/aarch64/
