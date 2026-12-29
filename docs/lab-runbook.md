@@ -65,7 +65,7 @@ Xong bước này, LCD phải hiện menu mà không cần gõ gì. Chưa hiện
 ## 4. Kiểm tra phần cứng
 
 ```sh
-uname -r                          # có đuôi -emsy-builtin
+uname -r                          # 6.12.x-emsy-builtin+
 sudo dmesg | grep emsy_lcd        # probed (4 data, 4 buttons)
 sudo systemctl stop lcd-menu      # lcd_test cần dùng nút một mình
 lcd_test
@@ -87,7 +87,7 @@ sudo bash /boot/firmware/emsy/switch-kernel.sh builtin
 Sau khi Pi khởi động lại:
 
 ```sh
-uname -r                                              # -emsy-builtin
+uname -r                                              # 6.12.x-emsy-builtin+
 lsmod | grep emsy                                     # không có gì: không phải module
 grep emsy /lib/modules/$(uname -r)/modules.builtin    # driver nằm trong kernel
 ls -l /dev/lcd /dev/buttons                           # có sẵn ngay khi khởi động
@@ -102,7 +102,7 @@ sudo bash /boot/firmware/emsy/switch-kernel.sh mod
 Sau khi Pi khởi động lại, LCD chưa hiện gì vì driver chưa được nạp:
 
 ```sh
-uname -r                                  # -emsy-mod
+uname -r                                  # 6.12.x-emsy-mod+
 ls /dev/lcd                               # chưa có
 sudo systemctl stop lcd-menu
 sudo insmod /opt/emsy/emsy_lcd.ko
@@ -148,7 +148,7 @@ btn_dump -n 4                             # bấm nút, xem sự kiện: nút, n
 | Một hàng ô đen đặc | LCD có điện nhưng chưa được khởi tạo: `sudo dmesg \| grep emsy`, rồi kiểm tra E, RS, D4–D7 |
 | Chữ sai hoặc lúc được lúc không | Dây lỏng hoặc D4–D7 đảo thứ tự. Dây đúng mà vẫn sai thì lắp 74HCT245 ([wiring.md](wiring.md), mục 5) |
 | LCD bị nhiễu sau khi chạm dây | Khởi động lại Pi, hoặc `rmmod` rồi `insmod` với bản module, để khởi tạo lại LCD |
-| Không có `/dev/lcd` ở bản tích hợp | `uname -r` có đuôi `-emsy-builtin` không; `/boot/firmware/config.txt` có dòng `dtoverlay=emsy-lcd` không |
+| Không có `/dev/lcd` ở bản tích hợp | `uname -r` có chữ `-emsy-builtin` không; `/boot/firmware/config.txt` có dòng `dtoverlay=emsy-lcd` không |
 | Nút luôn báo nhấn | Nút 4 chân cắm sai cặp chân, dùng hai chân chéo nhau |
 | `lcd_test` báo `/dev/buttons busy` | `sudo systemctl stop lcd-menu` |
 | `insmod` báo `File exists` | Module đã nạp: `sudo rmmod emsy_lcd` rồi làm lại |
