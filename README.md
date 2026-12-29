@@ -144,4 +144,4 @@ Luật của repo: commit nào có tiêu đề bắt đầu bằng `fix` phải 
 - Driver, chương trình và bộ cài thẻ nhớ đã đạt toàn bộ test trên máy tính và trên máy ảo.
 - **Chưa chạy trên phần cứng thật**: sẽ thử ở lab tuần 8.
 - Chưa build kernel cho Pi lần nào.
-- Chưa viết sơ đồ đấu dây chi tiết và hướng dẫn chạy ở lab.
+- Sơ đồ đấu dây: [docs/wiring.md](docs/wiring.md). Hướng dẫn chuẩn bị thẻ nhớ và chạy ở lab: [docs/lab-runbook.md](docs/lab-runbook.md).
