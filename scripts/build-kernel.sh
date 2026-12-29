@@ -83,10 +83,13 @@ pi-m | pi-y)
 	mods="$OUT/modules-$suffix"
 	rm -rf -- "${mods:?}"
 	"${MK[@]}" INSTALL_MOD_PATH="$mods" INSTALL_MOD_STRIP=1 modules_install >/dev/null
+	# "build" links to the whole build tree; the CI artifact upload would follow it
+	find "$mods" -type l -name build -delete
 	if [ "$TARGET" = pi-m ]; then
-		# keep the module out of the auto-load tree: the demo loads it by hand
-		ko=$(find "$mods" -name 'emsy_lcd.ko*' | head -n 1)
-		mv "$ko" "$OUT/emsy_lcd.ko"
+		# keep the module out of the auto-load tree: the demo loads it by hand.
+		# The installed copy is xz-compressed (MODULE_COMPRESS_XZ), so ship the built one.
+		find "$mods" -name 'emsy_lcd.ko*' -delete
+		aarch64-linux-gnu-strip --strip-debug -o "$OUT/emsy_lcd.ko" "$B/drivers/misc/emsy_lcd/emsy_lcd.ko"
 	fi
 	cpp -nostdinc -I "$KSRC/include" -undef -x assembler-with-cpp "$PROJ/dts/emsy-lcd-overlay.dts" |
 		dtc -q -@ -I dts -O dtb -o "$OUT/overlays/emsy-lcd.dtbo" -

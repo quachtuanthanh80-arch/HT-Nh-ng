@@ -17,3 +17,4 @@ Full arm64 `defconfig` baseline: not measured on this machine; the loop it would
 | 2026-12-14 | make fast (lint, unit, property, proofs, coverage) | 9 | 60 | yes |
 | 2026-12-14 | driver-only change -> module rebuild + VM boot + all VM tests | 53 | 60 | yes |
 | 2026-12-14 | (before the gpiolib assert fix) driver-only VM loop with menu tests | 115 | 60 | over budget |
+| 2026-12-29 | CI `pi` job: both Pi kernels from an empty ccache, checks, payload upload | 4489 | 7200 (job timeout) | yes |
