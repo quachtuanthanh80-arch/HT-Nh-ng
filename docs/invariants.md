@@ -73,7 +73,10 @@ Test-side bugs found while making these checks honest: `timestamps_monotonic` pa
 | I8 | `cpu_percent` returns 0..100 for every pair of 64-bit samples, with no overflow and no division by zero | `user/sysstat.c` | proof (`i8_cpu_percent`), property P6 | proved; mutant (plain `part * 100 / whole`) caught by CBMC: unsigned overflow |
 | I10 | `bar_render(cells <= 16, any int percent)` writes exactly `cells` bytes, each ' ' or glyph 1..5 | `user/bars.c` | proof (`i10_bar_render`) | proved |
 | P4 | Lit fifths of a bar never decrease as the percentage grows | `user/bars.c` | property (`prop_bars`) | tested |
-| P5 | Reaction: `last_ms` only changes on a press stamped at/after the moment "BAM!" was shown; `best_ms` is the minimum; GO only after `react_shown` | `user/reaction.c` | property (`prop_reaction`), `test_react_press_before_shown_is_early` | tested; mutant (no "press before shown -> early" branch) caught by both, it reported 4154504675 ms |
+| P5 | Duel: the winner has the smaller time stamp whatever order the presses were read in; a player whose press is stamped before "BAM!" was shown never beats one who waited; the earliest foul loses | `user/duel.c` | property (`prop_duel`), `test_duel_*`, VM `menu_duel` | tested; replaces the one-player rule of `reaction.c` (removed 2026-12-30) |
 | P6 | Any samples, including counters going backwards, give 0..100; backwards or stalled counters give 0 | `user/sysstat.c` | property (`prop_sysstat`) | tested |
-| P7 | Menu selection stays in 0..2; BACK from any screen returns to the menu | `user/menu.c` | property (`prop_menu`) | tested |
+| P7 | Menu selection stays in 0..3; BACK from any screen returns to the menu | `user/menu.c` | property (`prop_menu`) | tested |
 | P8 | Applying `screen_diff(old, new)` to old gives new; writes stay in 16 columns, <= 8 writes, no write carries more than 2 unchanged cells | `user/screen.c` | property (`prop_screen`) | tested |
+| P9 | Latency statistics: average <= maximum; both lines fit 16 cells for any samples | `user/latency.c` | property (`prop_latency`) | tested |
+| P10 | `lcd_lat` prints one row per press with `irq <= read <= done`, also for presses queued during a redraw | `user/lcd_lat.c` | VM `lat_csv` | tested |
+| P11 | Detaching the driver by `unbind`, recording the raw lines and binding again leaves both devices working and no kernel splat | `core.c`, `user/gpio_edges.c` | VM `unbind_edges_rebind` + `splat_check` | tested |

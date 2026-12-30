@@ -2,7 +2,9 @@
 
 Số chân ở đây khớp với [`dts/emsy-lcd-overlay.dts`](../dts/emsy-lcd-overlay.dts). Đổi chân thì sửa overlay và build lại, không sửa code driver.
 
-**Rút nguồn Pi trước khi cắm hoặc đổi dây.** Chân GPIO chỉ chịu 3.3V: không để dây 5V chạm vào bất kỳ chân GPIO nào.
+**LCD của nhóm là bản 3.3V. Mạch này không dùng chân 5V nào của Pi (chân 2 và 4).** Cắm nhầm 5V có thể làm hỏng LCD và chân GPIO.
+
+**Rút nguồn Pi trước khi cắm hoặc đổi dây.**
 
 ## 1. Header 40 chân của Pi 4
 
@@ -10,8 +12,8 @@ Cầm Pi sao cho header ở cạnh phải, cổng USB ở phía dưới: chân 1
 
 ```
                  trái    phải
-           3V3  ( 1)    ( 2)  5V      [nguồn LCD]
-         GPIO2  ( 3)    ( 4)  5V      [đèn nền]
+[nguồn] 3V3     ( 1)    ( 2)  5V      KHÔNG DÙNG
+         GPIO2  ( 3)    ( 4)  5V      KHÔNG DÙNG
          GPIO3  ( 5)    ( 6)  GND     [GND testboard]
          GPIO4  ( 7)    ( 8)  GPIO14  [serial TXD, dự phòng]
            GND  ( 9)    (10)  GPIO15  [serial RXD, dự phòng]
@@ -32,13 +34,13 @@ Cầm Pi sao cho header ở cạnh phải, cổng USB ở phía dưới: chân 1
            GND  (39)    (40)  GPIO21  [D7]
 ```
 
-## 2. LCD 1602 (loại 5V, không có module I2C)
+## 2. LCD 1602 (bản 3.3V, không có module I2C)
 
 | Chân LCD | Tên | Nối tới |
 |---|---|---|
 | 1 | VSS | GND |
-| 2 | VDD | 5V (chân 2 của Pi) |
-| 3 | V0 | chân giữa của biến trở 10k; hai chân ngoài nối 5V và GND |
+| 2 | VDD | **3.3V (chân 1 của Pi)** |
+| 3 | V0 | chân giữa của biến trở 10k; hai chân ngoài nối 3.3V và GND |
 | 4 | RS | GPIO5 (chân 29) |
 | 5 | RW | **GND, bắt buộc** |
 | 6 | E | GPIO6 (chân 31) |
@@ -47,10 +49,12 @@ Cầm Pi sao cho header ở cạnh phải, cổng USB ở phía dưới: chân 1
 | 12 | D5 | GPIO19 (chân 35) |
 | 13 | D6 | GPIO26 (chân 37) |
 | 14 | D7 | GPIO21 (chân 40) |
-| 15 | A | 5V qua điện trở 100Ω (bỏ điện trở nếu mạch LCD đã có sẵn trở đèn nền) |
+| 15 | A | 3.3V qua điện trở 220Ω |
 | 16 | K | GND |
 
-Vì sao RW phải nối GND: khi RW ở mức cao, LCD đẩy tín hiệu 5V ra D4–D7 và có thể làm hỏng Pi. Nối GND thì LCD chỉ nhận dữ liệu.
+Vì sao RW phải nối GND: driver chỉ ghi, không đọc. Khi RW ở mức cao, LCD cũng xuất tín hiệu ra D4–D7 trong lúc Pi đang xuất, hai bên đẩy nhau và có thể hỏng chân. Nối GND thì LCD chỉ nhận dữ liệu.
+
+Đèn nền tối: 220Ω là mức an toàn nhưng có thể hơi tối ở 3.3V. Mắc song song 2 điện trở (còn 110Ω) hoặc 3 điện trở (còn 73Ω). Chỉ nối thẳng 3.3V khi shop hoặc datasheet xác nhận mạch LCD đã có sẵn điện trở đèn nền.
 
 ## 3. Nút nhấn
 
@@ -68,8 +72,8 @@ Nút 4 chân: dùng **hai chân chéo nhau**. Hai chân cùng một phía luôn 
 ## 4. Bố trí trên testboard
 
 ```
- Pi chân 2 (5V)  ───► thanh (+) ──┬── LCD 2 (VDD)
-                                  ├── 100Ω ── LCD 15 (A)
+ Pi chân 1 (3V3) ───► thanh (+) ──┬── LCD 2 (VDD)
+                                  ├── 220Ω ── LCD 15 (A)
                                   └── biến trở, chân ngoài 1
 
  Pi chân 6 (GND) ───► thanh (–) ──┬── LCD 1 (VSS), LCD 5 (RW), LCD 16 (K)
@@ -88,33 +92,19 @@ Nút 4 chân: dùng **hai chân chéo nhau**. Hai chân cùng một phía luôn 
 
 Lưu ý: nhiều testboard có thanh nguồn bị đứt ở giữa. Nếu dùng cả hai nửa thì nối chúng lại.
 
-## 5. Phương án dự phòng: thêm IC 74HCT245
+## 5. Nếu LCD trong tay là loại 5V
 
-Dùng khi LCD hiện chữ sai hoặc lúc được lúc không, dù dây và tương phản đã đúng. Một số LCD giá rẻ cần mức cao khoảng 3.5V, còn Pi chỉ cho 3.3V. IC này nhận 3.3V và xuất ra 5V.
+Dấu hiệu: cấp 3.3V, đèn nền sáng nhưng vặn hết biến trở mà chữ vẫn rất mờ hoặc không thấy. Cách tốt nhất là đổi đúng bản 3.3V. Nếu buộc phải dùng loại 5V:
 
-Phải là loại **HCT**. Loại 74HC245 cấp 5V không bảo đảm nhận được mức 3.3V.
-
-| Chân IC | Tên | Nối tới |
-|---|---|---|
-| 20 | VCC | 5V |
-| 10 | GND | GND |
-| 1 | DIR | 5V (chiều A → B) |
-| 19 | /OE | GND (luôn cho phép) |
-| 2 (A1) → 18 (B1) | RS | Pi 29 → LCD 4 |
-| 3 (A2) → 17 (B2) | E | Pi 31 → LCD 6 |
-| 4 (A3) → 16 (B3) | D4 | Pi 33 → LCD 11 |
-| 5 (A4) → 15 (B4) | D5 | Pi 35 → LCD 12 |
-| 6 (A5) → 14 (B5) | D6 | Pi 37 → LCD 13 |
-| 7 (A6) → 13 (B6) | D7 | Pi 40 → LCD 14 |
-| 8, 9 (A7, A8) | không dùng | GND |
-| 12, 11 (B7, B8) | không dùng | bỏ trống |
-
-Kiểm tra DIR (chân 1) trước khi cấp điện: nếu nối nhầm xuống GND, IC sẽ đẩy 5V ngược về Pi. Nút nhấn vẫn nối thẳng vào Pi.
+- Chỉ chuyển VDD, chân A (vẫn qua điện trở) và một chân ngoài của biến trở sang 5V (chân 2 của Pi). Rút dây 3.3V khỏi thanh (+) trước: **không bao giờ nối 3.3V với 5V**.
+- **RW phải nối GND trước khi cấp điện.** Nếu RW hở hoặc ở mức cao, LCD đẩy 5V vào chân GPIO.
+- Nếu chữ sai hoặc chập chờn, thêm IC 74HCT245 cấp 5V để nâng 6 tín hiệu RS, E, D4–D7 từ 3.3V lên 5V.
 
 ## 6. Kiểm tra trước khi cấp điện
 
-- [ ] Đo thông mạch: 5V và GND **không** chập nhau.
+- [ ] Chân 2 và chân 4 (5V) của Pi **không** cắm dây nào.
+- [ ] Đo thông mạch: 3.3V và GND **không** chập nhau.
 - [ ] Chân 5 (RW) của LCD thông với GND.
-- [ ] Không chân GPIO nào thông với thanh 5V.
+- [ ] Không chân GPIO nào thông thẳng với thanh 3.3V.
 - [ ] Mỗi nút: chỉ thông với GND khi nhấn.
 - [ ] Đếm lại chân 29–40 từ phía cổng USB: chân 39 và 40 là hàng cuối cùng.

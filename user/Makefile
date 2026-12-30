@@ -7,11 +7,13 @@ B := build/aarch64
 
 # program -> its extra modules
 lcd_test_SRC := lcdio.c
-lcd_menu_SRC := lcdio.c sysstat.c bars.c menu.c reaction.c clockfmt.c screen.c
+lcd_menu_SRC := lcdio.c sysstat.c bars.c menu.c duel.c latency.c clockfmt.c screen.c
+lcd_lat_SRC := lcdio.c
+gpio_edges_SRC :=
 btn_dump_SRC :=
 sim_bounce_SRC :=
 
-PROGS := $(basename $(filter lcd_test.c lcd_menu.c btn_dump.c sim_bounce.c,$(wildcard *.c)))
+PROGS := $(basename $(filter lcd_test.c lcd_menu.c btn_dump.c lcd_lat.c gpio_edges.c sim_bounce.c,$(wildcard *.c)))
 
 .PHONY: all clean check
 all: $(addprefix $(B)/,$(PROGS))

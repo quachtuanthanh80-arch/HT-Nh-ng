@@ -21,8 +21,10 @@ for t in mod builtin; do
 		--exclude='./*/build' --exclude='./*/source' .
 done
 cp "$PI_OUT/emsy_lcd.ko" "$BOOT/emsy/"
-cp "$USER_BIN/lcd_menu" "$USER_BIN/lcd_test" "$USER_BIN/btn_dump" "$BOOT/emsy/bin/"
-cp "$PROJ/scripts/sd/lcd-menu.service" "$PROJ/scripts/sd/install.sh" "$PROJ/scripts/sd/switch-kernel.sh" "$BOOT/emsy/"
+for f in lcd_menu lcd_test btn_dump lcd_lat gpio_edges; do cp "$USER_BIN/$f" "$BOOT/emsy/bin/"; done
+for f in lcd-menu.service install.sh switch-kernel.sh measure.sh emsy-measure-insmod.service; do
+	cp "$PROJ/scripts/sd/$f" "$BOOT/emsy/"
+done
 
 # config.txt: overlay + serial console, once, in the [all] section
 cfg="$BOOT/config.txt"

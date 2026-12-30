@@ -17,7 +17,7 @@ payload="$tmp/payload"
 mkdir -p "$boot" "$payload/overlays" "$payload/modules-mod/lib/modules/6.12.0-emsy-mod" \
 	"$payload/modules-builtin/lib/modules/6.12.0-emsy-builtin" "$payload/bin"
 cp "$PROJ/test/fixtures/config.txt" "$boot/config.txt"
-for f in kernel8-mod.img kernel8-builtin.img emsy_lcd.ko overlays/emsy-lcd.dtbo bin/lcd_menu bin/lcd_test bin/btn_dump; do
+for f in kernel8-mod.img kernel8-builtin.img emsy_lcd.ko overlays/emsy-lcd.dtbo bin/lcd_menu bin/lcd_test bin/btn_dump bin/lcd_lat bin/gpio_edges; do
 	echo "$f" >"$payload/$f"
 done
 touch "$payload/modules-mod/lib/modules/6.12.0-emsy-mod/modules.dep" \
@@ -32,6 +32,8 @@ t kernels_copied test -s "$boot/kernel8-mod.img" -a -s "$boot/kernel8-builtin.im
 t overlay_copied test -s "$boot/overlays/emsy-lcd.dtbo"
 t payload_dir test -s "$boot/emsy/emsy_lcd.ko" -a -s "$boot/emsy/bin/lcd_menu" -a -s "$boot/emsy/install.sh" \
 	-a -s "$boot/emsy/switch-kernel.sh" -a -s "$boot/emsy/lcd-menu.service"
+t measure_tools test -s "$boot/emsy/bin/lcd_lat" -a -s "$boot/emsy/bin/gpio_edges" -a -s "$boot/emsy/measure.sh" \
+	-a -s "$boot/emsy/emsy-measure-insmod.service"
 t module_tarballs sh -c "tar -tzf '$boot/emsy/modules-mod.tar.gz' | grep -q 6.12.0-emsy-mod && tar -tzf '$boot/emsy/modules-builtin.tar.gz' | grep -q 6.12.0-emsy-builtin"
 t overlay_once sh -c "[ \$(grep -cx 'dtoverlay=emsy-lcd' '$boot/config.txt') -eq 1 ]"
 t uart_once sh -c "[ \$(grep -cx 'enable_uart=1' '$boot/config.txt') -eq 1 ]"

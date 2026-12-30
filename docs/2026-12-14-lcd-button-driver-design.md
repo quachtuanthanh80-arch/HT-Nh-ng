@@ -65,6 +65,9 @@ mức đóng góp từng thành viên.
 
 ## 5. Phần cứng
 
+> **Cập nhật 2026-12-30:** nhóm đã có Pi 4 2GB riêng và mua LCD bản **3.3V**. Nguồn LCD lấy 3.3V, không cần
+> 74HCT245. Bảng chân tín hiệu giữ nguyên. Sơ đồ đang dùng: [wiring.md](wiring.md); phần 5V dưới đây không còn áp dụng.
+
 | Tín hiệu | Chân BCM | Chân header | Ghi chú |
 |---|---|---|---|
 | LCD RS | GPIO5 | 29 | |
