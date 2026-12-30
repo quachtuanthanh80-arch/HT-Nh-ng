@@ -37,9 +37,15 @@ printf '\fDong 1\nDong 2' > /dev/lcd
 | Chương trình | Công dụng |
 |--------------|-----------|
 | `lcd_test` | Kiểm tra mọi ioctl và mã lỗi, sau đó yêu cầu bấm lần lượt UP, DOWN, OK, BACK. In PASS/FAIL cho từng mục. Dùng `--no-buttons` để bỏ phần bấm nút. |
-| `lcd_menu` | Ứng dụng demo, gồm menu 3 mục: **Đồng hồ**, **Tài nguyên** (thanh % CPU/RAM vẽ bằng ký tự tự định nghĩa), **Đo phản xạ** (đo thời gian từ lúc chữ "BAM!" hiện lên đến lúc bấm OK). |
+| `lcd_menu` | Ứng dụng demo, gồm menu 4 mục: **Đồng hồ**, **Tài nguyên** (thanh % CPU/RAM vẽ bằng ký tự tự định nghĩa), **Đấu phản xạ** (hai người, A bấm UP và B bấm DOWN; ai thắng do thời điểm ghi trong ngắt quyết định), **Độ trễ** (thời gian từ lúc nhấn đến khi LCD nhận đủ chữ). |
 | `btn_dump` | In các sự kiện nút ra màn hình (`-n N`, `-t MS`, `--drain`). |
+| `lcd_lat` | Đo độ trễ từ nút nhấn đến LCD, in CSV (`-n N`, `-q MS`). |
+| `gpio_edges` | Ghi mọi lần đổi mức của các chân nút khi driver đã được gỡ, in CSV; dùng để đo độ dội (`-c CHIP`, `-l CHÂN,...`, `-q MS`). |
 | `sim_bounce` | Chỉ dùng khi test trên máy ảo: giả lập nút nhấn và hiện tượng dội phím. |
+
+## Đo đạc trên mạch thật
+
+`scripts/sd/measure.sh` chạy trên Pi và đo độ trễ (CPU rảnh, CPU đầy tải), độ dội của nút và thời điểm driver sẵn sàng khi khởi động. `scripts/plot_measurements.py` chạy trên laptop, đổi các file CSV thành bảng và biểu đồ cho báo cáo. Cách làm: [phần 6 của hướng dẫn](docs/lab-runbook.md#6-đo-đạc-cho-báo-cáo). Số liệu: [docs/measurements/](docs/measurements/README.md).
 
 ## Đấu dây (Raspberry Pi 3/4, số chân BCM)
 
@@ -65,13 +71,13 @@ Cấu hình chân nằm trong [dts/emsy-lcd-overlay.dts](dts/emsy-lcd-overlay.dt
 ```
 driver/emsy_lcd/   mã nguồn driver (core.c, lcd.c, buttons.c) và phần logic thuần (text, debounce, ring)
 dts/               device tree overlay cho Pi
-user/              lcd_test, lcd_menu, btn_dump, sim_bounce và các module logic
+user/              lcd_test, lcd_menu, btn_dump, lcd_lat, gpio_edges, sim_bounce và các module logic
 test/unit/         unit test chạy trên máy tính
 test/prop/         test thuộc tính (dữ liệu ngẫu nhiên có seed)
 test/proofs/       chứng minh bằng CBMC
 test/vm/           bộ test chạy trong máy ảo QEMU
-scripts/           cài đặt, build kernel, máy ảo, thẻ nhớ, CI
-docs/              thiết kế, kế hoạch, sổ bất biến, số đo tốc độ, CI
+scripts/           cài đặt, build kernel, máy ảo, thẻ nhớ, đo đạc, CI
+docs/              thiết kế, kế hoạch, sổ bất biến, số đo, CI
 ```
 
 ## Cài môi trường (Windows + WSL Ubuntu)

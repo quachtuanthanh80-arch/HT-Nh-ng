@@ -1,5 +1,5 @@
 [Unit]
-Description=EMSY LCD menu demo (clock, CPU/RAM bars, reaction test)
+Description=EMSY LCD menu demo (clock, CPU/RAM bars, reaction duel, latency)
 # keep retrying: with the module kernel /dev/lcd appears only after insmod
 StartLimitIntervalSec=0
 
