@@ -1,18 +1,17 @@
-# Hướng dẫn chạy ở lab (Raspberry Pi 4, phòng C404B)
+# Hướng dẫn chạy trên Raspberry Pi 4 (ở nhà và ở lab)
 
-Làm theo thứ tự từ trên xuống. Phần 1–2 làm ở nhà, phần 3–6 làm ở lab. Đấu dây xem [wiring.md](wiring.md).
+Làm theo thứ tự từ trên xuống. Nhóm có Pi 4 riêng nên làm hết phần 1–6 ở nhà trước, rồi mang nguyên bộ đã chạy được đến phòng C404B để demo. Đấu dây xem [wiring.md](wiring.md).
 
-## 1. Đồ cần mang
+## 1. Linh kiện
 
+- [ ] Raspberry Pi 4 2GB và nguồn USB-C 5V 3A
 - [ ] Thẻ microSD (từ 8GB) đã chuẩn bị theo phần 2; nên có thêm một thẻ dự phòng
 - [ ] Đầu đọc thẻ
-- [ ] LCD 1602 loại 5V, không có module I2C (nên có 1 cái dự phòng)
-- [ ] 4 nút nhấn, biến trở 10k, điện trở 100Ω, testboard
-- [ ] Dây đực–cái (Pi → testboard) và đực–đực, mang dư
-- [ ] IC 74HCT245 (dự phòng mức 3.3V/5V)
-- [ ] USB-TTL loại 3.3V (dự phòng khi không có mạng)
+- [ ] LCD 1602 bản **3.3V**, không có module I2C, đã hàn hàng rào 16 chân
+- [ ] 4 nút nhấn 12x12, biến trở 10k, điện trở 220Ω (vài cái), testboard
+- [ ] Dây đực–cái (Pi → testboard, cần 12 sợi) và dây cắm testboard, mang dư
+- [ ] USB-TTL loại 3.3V (không bắt buộc, dự phòng khi không có mạng)
 - [ ] Đồng hồ đo, laptop có WSL và repo này
-- [ ] Hỏi lab trước: nguồn USB-C cho Pi 4 có sẵn không, có được khởi động bằng thẻ nhớ riêng không
 
 ## 2. Chuẩn bị thẻ nhớ (ở nhà)
 
@@ -43,7 +42,7 @@ Phải thấy dòng `SD card ready`. Eject thẻ trong Windows rồi mới rút.
 
 **2.4. Cắm sẵn mạch** lên testboard và làm hết danh sách kiểm tra ở cuối [wiring.md](wiring.md).
 
-## 3. Khởi động lần đầu ở lab
+## 3. Khởi động lần đầu
 
 1. Cắm thẻ, nối dây, rồi mới cấp nguồn. Lần đầu Pi tự khởi động lại để chuẩn bị thẻ, nên chờ vài phút.
 2. Đăng nhập bằng một trong hai cách:
@@ -128,7 +127,7 @@ printf '\fHCMUTE EMSY\nNhom ...' > /dev/lcd
 btn_dump -n 4                             # bấm nút, xem sự kiện: nút, nhấn/nhả, thời điểm ns
 ```
 
-## 6. Trước khi rời lab tuần 8
+## 6. Khi mọi thứ đã chạy
 
 - [ ] Quay video cả hai mức, thấy rõ LCD, tay bấm nút và màn hình lệnh
 - [ ] Chụp mạch đã nối, ảnh LCD ở từng màn hình (dùng cho báo cáo)
@@ -136,17 +135,19 @@ btn_dump -n 4                             # bấm nút, xem sự kiện: nút, n
   ```sh
   { cat /proc/device-tree/model; echo; uname -a; sudo dmesg | grep -i emsy; grep emsy_btn /proc/interrupts; } > ~/lab-log.txt
   ```
-- [ ] Ghi lại mọi lỗi kèm lệnh đã chạy, để sửa ở nhà trước tuần 9
+- [ ] Ghi lại mọi lỗi kèm lệnh đã chạy, để sửa trước tuần 9
 - [ ] Tắt đúng cách: `sudo poweroff`, chờ đèn xanh tắt hẳn rồi mới rút nguồn
 
 ## 7. Khi gặp lỗi
 
 | Hiện tượng | Kiểm tra |
 |---|---|
-| LCD không sáng | Chân 2, 15 (5V) và 1, 16 (GND) của LCD |
+| LCD không sáng | Chân 2, 15 (3.3V) và 1, 16 (GND) của LCD |
+| Đèn nền tối | Mắc song song 2–3 điện trở 220Ω ([wiring.md](wiring.md), mục 2) |
+| Đèn sáng nhưng chữ rất mờ dù vặn hết biến trở | Có thể là LCD bản 5V ([wiring.md](wiring.md), mục 5) |
 | LCD sáng nhưng trống | Vặn biến trở từ đầu này sang đầu kia trước. Sau đó kiểm tra E và RS |
 | Một hàng ô đen đặc | LCD có điện nhưng chưa được khởi tạo: `sudo dmesg \| grep emsy`, rồi kiểm tra E, RS, D4–D7 |
-| Chữ sai hoặc lúc được lúc không | Dây lỏng hoặc D4–D7 đảo thứ tự. Dây đúng mà vẫn sai thì lắp 74HCT245 ([wiring.md](wiring.md), mục 5) |
+| Chữ sai hoặc lúc được lúc không | Dây lỏng hoặc D4–D7 đảo thứ tự. Kiểm tra lại từng dây theo bảng |
 | LCD bị nhiễu sau khi chạm dây | Khởi động lại Pi, hoặc `rmmod` rồi `insmod` với bản module, để khởi tạo lại LCD |
 | Không có `/dev/lcd` ở bản tích hợp | `uname -r` có chữ `-emsy-builtin` không; `/boot/firmware/config.txt` có dòng `dtoverlay=emsy-lcd` không |
 | Nút luôn báo nhấn | Nút 4 chân cắm sai cặp chân, dùng hai chân chéo nhau |

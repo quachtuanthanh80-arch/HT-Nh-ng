@@ -53,10 +53,10 @@ printf '\fDong 1\nDong 2' > /dev/lcd
 | LCD D7 | 21 | 40 | | | | |
 
 Ghi chú đấu dây:
-- **RW nối GND**: driver chỉ ghi ra LCD, nên LCD không bao giờ đẩy tín hiệu 5V vào chân Pi.
-- **Nguồn**: VDD lấy 5V, chân V0 nối biến trở 10k để chỉnh độ tương phản.
+- **RW nối GND**: driver chỉ ghi ra LCD, nên LCD không bao giờ xuất tín hiệu ngược về chân Pi.
+- **Nguồn**: LCD của nhóm là bản 3.3V, nên VDD lấy 3.3V (chân 1 của Pi), **không cắm 5V**. Chân V0 nối biến trở 10k để chỉnh độ tương phản.
 - **Nút nhấn**: dùng pull-up có sẵn trong Pi, không cần điện trở ngoài.
-- **Nếu LCD hiển thị chập chờn**: đó là do mức 3.3V của Pi không đủ với một số LCD loại rẻ. Khi đó thêm IC 74HCT245 (cấp nguồn 5V) giữa Pi và LCD để nâng mức tín hiệu.
+- **Sơ đồ đầy đủ**, gồm đèn nền và trường hợp LCD 5V: [docs/wiring.md](docs/wiring.md).
 
 Cấu hình chân nằm trong [dts/emsy-lcd-overlay.dts](dts/emsy-lcd-overlay.dts); code driver không ghi cứng số chân nào.
 
@@ -142,6 +142,6 @@ Luật của repo: commit nào có tiêu đề bắt đầu bằng `fix` phải 
 ## Tình trạng
 
 - Driver, chương trình và bộ cài thẻ nhớ đã đạt toàn bộ test trên máy tính và trên máy ảo.
-- **Chưa chạy trên phần cứng thật**: sẽ thử ở lab tuần 8.
+- **Chưa chạy trên phần cứng thật**: sẽ thử trên Pi 4 của nhóm trước tuần 8.
 - Hai kernel cho Pi 3/4 (module và tích hợp, 6.12.123) đã build và đạt toàn bộ `verify-pi-build.sh`.
 - Sơ đồ đấu dây: [docs/wiring.md](docs/wiring.md). Hướng dẫn chuẩn bị thẻ nhớ và chạy ở lab: [docs/lab-runbook.md](docs/lab-runbook.md).
