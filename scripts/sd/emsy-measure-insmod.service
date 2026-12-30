@@ -1,0 +1,15 @@
+# Only for "measure.sh boot": inserts the module as early as possible, so that
+# the module and the built-in driver can be compared. Installed by
+# "measure.sh boot-auto-on", removed by "measure.sh boot-auto-off".
+[Unit]
+Description=EMSY LCD module, loaded early for the boot measurement
+DefaultDependencies=no
+After=systemd-remount-fs.service
+ConditionKernelVersion=*-emsy-mod*
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/insmod /opt/emsy/emsy_lcd.ko
+
+[Install]
+WantedBy=sysinit.target
