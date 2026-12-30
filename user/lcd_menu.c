@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * lcd_menu: the demo. A 3-item menu (clock, CPU/RAM bars, reaction test)
+ * lcd_menu: the demo. A 3-item menu (clock, CPU/RAM bars, two-player duel)
  * driven by /dev/buttons, drawn on /dev/lcd. Only changed cells are written.
  * Exits 1 if a device cannot be opened (systemd restarts it).
  */
@@ -16,10 +16,10 @@
 
 #include "bars.h"
 #include "clockfmt.h"
+#include "duel.h"
 #include "emsy_lcd.h"
 #include "lcdio.h"
 #include "menu.h"
-#include "reaction.h"
 #include "screen.h"
 #include "sysstat.h"
 
@@ -94,7 +94,7 @@ int main(void)
 	char shown[2][17], next[2][17];
 	struct res_state res = { .have_prev = 0 };
 	struct menu m;
-	struct react r;
+	struct duel d;
 	unsigned int level;
 	int lfd, bfd;
 
@@ -116,7 +116,7 @@ int main(void)
 	shown[0][16] = '\0';
 	shown[1][16] = '\0';
 	menu_init(&m);
-	react_init(&r);
+	duel_init(&d);
 	srand((unsigned int)mono_ns());
 
 	for (;;) {
@@ -130,10 +130,14 @@ int main(void)
 
 			if (!ev.pressed)
 				continue;
-			if (m.scr == SCR_REACT && ev.button == EMSY_BTN_OK)
-				react_ok(&r, mono_ns(), 2000 + (unsigned int)(rand() % 3000), ev.timestamp_ns);
-			else if (menu_button(&m, ev.button) == SCR_REACT && before != SCR_REACT)
-				react_init(&r);
+			if (menu_button(&m, ev.button) != SCR_DUEL)
+				continue;
+			if (before != SCR_DUEL)
+				duel_init(&d);
+			else if (ev.button == EMSY_BTN_OK)
+				duel_start(&d, ev.timestamp_ns, mono_ns(), 2000 + (unsigned int)(rand() % 3000));
+			else
+				duel_press(&d, ev.button == EMSY_BTN_DOWN, ev.timestamp_ns);
 		}
 
 		now = mono_ns();
@@ -154,18 +158,18 @@ int main(void)
 			sample_resources(&res, now);
 			res_render(res.cpu, res.ram, next);
 			break;
-		case SCR_REACT:
-			react_tick(&r, now);
-			if (r.st == R_GO_DUE) {
-				struct react go = r;
+		case SCR_DUEL:
+			duel_tick(&d, now);
+			if (d.st == D_GO_DUE) {
+				struct duel go = d;
 
-				go.st = R_GO;
-				react_render(&go, next);
+				go.st = D_GO;
+				duel_render(&go, next);
 				draw(lfd, shown, next);
-				react_shown(&r, mono_ns());
+				duel_shown(&d, mono_ns());
 				continue;
 			}
-			react_render(&r, next);
+			duel_render(&d, next);
 			break;
 		}
 		draw(lfd, shown, next);

@@ -137,6 +137,26 @@ menu_idle_quiet() {
 	echo "data bytes in 2 s: $d"
 	[ "$d" -ge 1 ] && [ "$d" -le 16 ]
 }
+# DOWN as often as needed, then OK: opens menu item $1 (counted from 0).
+open_item() { n=$1; while [ "$n" -gt 0 ]; do tap 9; n=$((n - 1)); done; tap 10; }
+second_line_is_b() { grep -x -A1 'C C0' "$XFER" | grep -qx 'D 42'; }
+# A full round: UP (player A) is pressed before DOWN (player B).
+menu_duel() {
+	start_menu || { stop_menu; return 1; }
+	open_item 2
+	ok=0
+	if wait_xfer 'D 3A'; then # ':' of "OK: bat dau"
+		tap 10
+		wait_xfer 'D 21' && sleep 0.5 && xfer_clear && # '!' of "BAM!"
+			sim_bounce 8 d:0 && sim_bounce 9 d:0 &&
+			wait_xfer 'D 6D' && second_line_is_b && ok=1 # "B cham hon ..."
+	fi
+	sim_bounce 8 u:0
+	sim_bounce 9 u:50
+	tap 11
+	stop_menu
+	[ "$ok" -eq 1 ] || { echo "no duel result"; tail -n 60 "$XFER"; return 1; }
+}
 
 rmmod_insmod() {
 	rmmod emsy_lcd && [ ! -e /dev/lcd ] && insmod /emsy_lcd.ko && [ -e /dev/buttons ] && [ -e /dev/lcd ]
@@ -160,6 +180,7 @@ t busy_message busy_message
 t lcd_test_interactive lcd_test_interactive
 t menu_smoke menu_smoke
 t menu_idle_quiet menu_idle_quiet
+t menu_duel menu_duel
 t rmmod_insmod rmmod_insmod
 
 # --- must stay last: no kernel splat may have happened during the run ---

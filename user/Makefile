@@ -7,7 +7,7 @@ B := build/aarch64
 
 # program -> its extra modules
 lcd_test_SRC := lcdio.c
-lcd_menu_SRC := lcdio.c sysstat.c bars.c menu.c reaction.c clockfmt.c screen.c
+lcd_menu_SRC := lcdio.c sysstat.c bars.c menu.c duel.c clockfmt.c screen.c
 btn_dump_SRC :=
 sim_bounce_SRC :=
 

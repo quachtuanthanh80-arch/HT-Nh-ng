@@ -3,7 +3,7 @@
 #ifndef MENU_H
 #define MENU_H
 
-enum screen { SCR_MENU, SCR_CLOCK, SCR_RES, SCR_REACT };
+enum screen { SCR_MENU, SCR_CLOCK, SCR_RES, SCR_DUEL };
 
 #define MENU_ITEMS 3
 

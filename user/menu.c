@@ -4,8 +4,8 @@
 #include "emsy_lcd.h"
 #include "menu.h"
 
-static const char *const items[MENU_ITEMS] = { "1.Dong ho", "2.Tai nguyen", "3.Phan xa" };
-static const enum screen targets[MENU_ITEMS] = { SCR_CLOCK, SCR_RES, SCR_REACT };
+static const char *const items[MENU_ITEMS] = { "1.Dong ho", "2.Tai nguyen", "3.Dau phan xa" };
+static const enum screen targets[MENU_ITEMS] = { SCR_CLOCK, SCR_RES, SCR_DUEL };
 
 void menu_init(struct menu *m)
 {

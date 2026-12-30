@@ -17,8 +17,8 @@ static void test_menu_nav(void)
 	CHECK_EQ(m.sel, 0);
 	menu_button(&m, EMSY_BTN_UP);
 	CHECK_EQ(m.sel, 2);
-	CHECK_EQ(menu_button(&m, EMSY_BTN_OK), SCR_REACT);
-	CHECK_EQ(menu_button(&m, EMSY_BTN_UP), SCR_REACT);
+	CHECK_EQ(menu_button(&m, EMSY_BTN_OK), SCR_DUEL);
+	CHECK_EQ(menu_button(&m, EMSY_BTN_UP), SCR_DUEL);
 	CHECK_EQ(menu_button(&m, EMSY_BTN_BACK), SCR_MENU);
 	CHECK_EQ(m.sel, 2);
 	menu_button(&m, EMSY_BTN_DOWN);
@@ -42,11 +42,11 @@ static void test_menu_render(void)
 	m.sel = 1;
 	menu_render(&m, l);
 	CHECK(strcmp(l[0], ">2.Tai nguyen") == 0);
-	CHECK(strcmp(l[1], " 3.Phan xa") == 0);
+	CHECK(strcmp(l[1], " 3.Dau phan xa") == 0);
 	m.sel = 2;
 	menu_render(&m, l);
 	CHECK(strcmp(l[0], " 2.Tai nguyen") == 0);
-	CHECK(strcmp(l[1], ">3.Phan xa") == 0);
+	CHECK(strcmp(l[1], ">3.Dau phan xa") == 0);
 }
 
 int main(void)
