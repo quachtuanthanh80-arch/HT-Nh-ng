@@ -13,6 +13,7 @@ SRC_test_sysstat  := $(USR)/sysstat.c
 SRC_test_bars     := $(USR)/bars.c
 SRC_test_menu     := $(USR)/menu.c
 SRC_test_duel     := $(USR)/duel.c
+SRC_test_latency  := $(USR)/latency.c
 SRC_test_clockfmt := $(USR)/clockfmt.c
 SRC_test_screen   := $(USR)/screen.c
 

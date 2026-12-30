@@ -10,6 +10,7 @@ SRC_prop_debounce := $(DRV)/emsy_debounce.c
 SRC_prop_ring     := $(DRV)/emsy_ring.c
 SRC_prop_bars     := $(USR)/bars.c
 SRC_prop_duel     := $(USR)/duel.c
+SRC_prop_latency  := $(USR)/latency.c
 SRC_prop_sysstat  := $(USR)/sysstat.c
 SRC_prop_menu     := $(USR)/menu.c
 SRC_prop_screen   := $(USR)/screen.c

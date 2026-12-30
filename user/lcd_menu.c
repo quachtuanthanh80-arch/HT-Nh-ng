@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * lcd_menu: the demo. A 3-item menu (clock, CPU/RAM bars, two-player duel)
+ * lcd_menu: the demo. A 4-item menu (clock, CPU/RAM bars, two-player duel, latency)
  * driven by /dev/buttons, drawn on /dev/lcd. Only changed cells are written.
  * Exits 1 if a device cannot be opened (systemd restarts it).
  */
@@ -18,6 +18,7 @@
 #include "clockfmt.h"
 #include "duel.h"
 #include "emsy_lcd.h"
+#include "latency.h"
 #include "lcdio.h"
 #include "menu.h"
 #include "screen.h"
@@ -89,12 +90,29 @@ static void draw(int lfd, char shown[2][17], const char next[2][17])
 	screen_apply(shown, w, n);
 }
 
+/*
+ * A press on the latency screen: redraw all 32 cells and add the time from the
+ * driver's stamp to the last character. The new numbers are drawn afterwards.
+ */
+static void measure_press(int lfd, struct lat *l, char shown[2][17], uint64_t event_ns)
+{
+	char lines[2][17];
+
+	lat_render(l, lines);
+	if (lcd_put_lines(lfd, lines[0], lines[1]))
+		return;
+	lat_add(l, mono_ns() - event_ns);
+	snprintf(shown[0], 17, "%-16s", lines[0]);
+	snprintf(shown[1], 17, "%-16s", lines[1]);
+}
+
 int main(void)
 {
 	char shown[2][17], next[2][17];
 	struct res_state res = { .have_prev = 0 };
 	struct menu m;
 	struct duel d;
+	struct lat l;
 	unsigned int level;
 	int lfd, bfd;
 
@@ -117,6 +135,7 @@ int main(void)
 	shown[1][16] = '\0';
 	menu_init(&m);
 	duel_init(&d);
+	lat_init(&l);
 	srand((unsigned int)mono_ns());
 
 	for (;;) {
@@ -130,7 +149,14 @@ int main(void)
 
 			if (!ev.pressed)
 				continue;
-			if (menu_button(&m, ev.button) != SCR_DUEL)
+			menu_button(&m, ev.button);
+			if (m.scr == SCR_LAT) {
+				if (before != SCR_LAT)
+					lat_init(&l);
+				else
+					measure_press(lfd, &l, shown, ev.timestamp_ns);
+			}
+			if (m.scr != SCR_DUEL)
 				continue;
 			if (before != SCR_DUEL)
 				duel_init(&d);
@@ -170,6 +196,9 @@ int main(void)
 				continue;
 			}
 			duel_render(&d, next);
+			break;
+		case SCR_LAT:
+			lat_render(&l, next);
 			break;
 		}
 		draw(lfd, shown, next);

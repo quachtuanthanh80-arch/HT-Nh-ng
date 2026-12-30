@@ -157,6 +157,74 @@ menu_duel() {
 	stop_menu
 	[ "$ok" -eq 1 ] || { echo "no duel result"; tail -n 60 "$XFER"; return 1; }
 }
+menu_latency() {
+	start_menu || { stop_menu; return 1; }
+	open_item 3
+	ok=0
+	if wait_xfer 'D 2F'; then # '/' of "Bam UP/DOWN/OK"
+		sleep 0.5
+		xfer_clear
+		tap 8
+		wait_xfer 'D 58' && [ "$(grep -c '^D ' "$XFER")" -ge 32 ] && ok=1 # 'X' of "MAX", after a full redraw
+	fi
+	tap 11
+	stop_menu
+	[ "$ok" -eq 1 ] || { echo "no latency numbers"; tail -n 60 "$XFER"; return 1; }
+}
+
+# --- lcd_lat: one CSV row per press; the 2nd and 3rd press wait for the 1st redraw ---
+lat_csv() {
+	lcd_lat -n 3 >/tmp/lat 2>&1 &
+	lp=$!
+	wait_for /tmp/lat '^seq,' || { kill "$lp"; cat /tmp/lat; return 1; }
+	sim_bounce 8 du:30
+	sim_bounce 9 d:0
+	sim_bounce 10 d:0
+	sim_bounce 9 u:0
+	sim_bounce 10 u:30
+	wait "$lp" || { cat /tmp/lat; return 1; }
+	cat /tmp/lat
+	awk -F, 'NR == 1 { if ($0 != "seq,button,irq_ns,read_ns,done_ns") bad = 1; next }
+	     { if ($1 != NR - 1 || $2 != NR - 2 || $3 + 0 == 0) bad = 1
+	       if ($3 > $4 || $4 > $5 || $4 < done) bad = 1; done = $5 }
+	     END { if (NR != 4) bad = 1; exit bad }' /tmp/lat
+}
+lat_quiet_exit() {
+	lcd_lat -q 500 >/tmp/lq || return 1
+	[ "$(cat /tmp/lq)" = "seq,button,irq_ns,read_ns,done_ns" ]
+}
+# --- gpio_edges: every level change of the raw line, with the driver detached ---
+CHIP() { for p in /sys/devices/platform/*gpio-sim*/gpiochip*; do echo "/dev/${p##*/}"; return; done; }
+edges_busy_line() {
+	gpio_edges -c "$(CHIP)" -l 8,9,10,11 -q 100 >/tmp/eb 2>&1
+	rc=$?
+	echo "rc=$rc"
+	cat /tmp/eb
+	[ "$rc" -eq 2 ] && grep -q 'in use' /tmp/eb
+}
+edges_unknown_chip() {
+	gpio_edges -c nochip -l 8 -q 100 >/tmp/ec 2>&1
+	rc=$?
+	cat /tmp/ec
+	[ "$rc" -eq 2 ] && grep -q 'gpio-sim' /tmp/ec # lists the chips that exist
+}
+unbind_edges_rebind() {
+	D=/sys/bus/platform/drivers/emsy_lcd
+	echo emsy-lcd >"$D/unbind" || return 1
+	[ ! -e /dev/lcd ] || return 1
+	label=$(gpio_edges -c nochip -l 8 -q 100 2>&1 | grep 'gpio-sim' | cut -d'"' -f2)
+	gpio_edges -c "$label" -l 8,9,10,11 -q 1500 >/tmp/ed 2>&1 &
+	ep=$!
+	ok=1
+	wait_for /tmp/ed '^gpio,' && sim_bounce 8 dududu:20 && sim_bounce 11 du:20 || ok=0
+	wait "$ep" || ok=0
+	cat /tmp/ed
+	printf '8,0\n8,1\n8,0\n8,1\n8,0\n8,1\n11,0\n11,1\n' >/tmp/ew
+	tail -n +2 /tmp/ed | cut -d, -f1,2 | diff /tmp/ew - || ok=0
+	awk -F, 'NR > 1 { if ($3 <= prev) bad = 1; prev = $3 } END { exit bad }' /tmp/ed || ok=0
+	echo emsy-lcd >"$D/bind" || return 1
+	[ -e /dev/lcd ] && [ -e /dev/buttons ] && [ "$ok" -eq 1 ]
+}
 
 rmmod_insmod() {
 	rmmod emsy_lcd && [ ! -e /dev/lcd ] && insmod /emsy_lcd.ko && [ -e /dev/buttons ] && [ -e /dev/lcd ]
@@ -181,6 +249,12 @@ t lcd_test_interactive lcd_test_interactive
 t menu_smoke menu_smoke
 t menu_idle_quiet menu_idle_quiet
 t menu_duel menu_duel
+t menu_latency menu_latency
+t lat_csv lat_csv
+t lat_quiet_exit lat_quiet_exit
+t edges_busy_line edges_busy_line
+t edges_unknown_chip edges_unknown_chip
+t unbind_edges_rebind unbind_edges_rebind
 t rmmod_insmod rmmod_insmod
 
 # --- must stay last: no kernel splat may have happened during the run ---

@@ -3,9 +3,9 @@
 #ifndef MENU_H
 #define MENU_H
 
-enum screen { SCR_MENU, SCR_CLOCK, SCR_RES, SCR_DUEL };
+enum screen { SCR_MENU, SCR_CLOCK, SCR_RES, SCR_DUEL, SCR_LAT };
 
-#define MENU_ITEMS 3
+#define MENU_ITEMS 4
 
 struct menu {
 	enum screen scr;
