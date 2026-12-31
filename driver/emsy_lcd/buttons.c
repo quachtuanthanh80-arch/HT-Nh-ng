@@ -39,19 +39,17 @@ static irqreturn_t emsy_btn_thread(int irq, void *data)
 {
 	struct emsy_btn *b = data;
 	struct emsy_lcd *p = b->p;
-	u64 ts = READ_ONCE(b->edge_ns);
-	int level = gpiod_get_value_cansleep(p->btns->desc[b->id]);
-	bool emit;
+	int level;
+	u64 ts;
 
-	if (level < 0)
-		return IRQ_HANDLED;
-	mutex_lock(&p->btn_lock);
-	emit = debounce_edge(&b->db, ts, level);
-	mutex_unlock(&p->btn_lock);
-	if (emit) {
+	mutex_lock(&b->lock);
+	ts = READ_ONCE(b->edge_ns);
+	level = gpiod_get_value_cansleep(p->btns->desc[b->id]);
+	if (level >= 0 && debounce_edge(&b->db, ts, level)) {
 		emsy_btn_emit(p, b->id, level, ts);
 		mod_delayed_work(system_wq, &b->settle, nsecs_to_jiffies(EMSY_DEBOUNCE_NS) + 1);
 	}
+	mutex_unlock(&b->lock);
 	return IRQ_HANDLED;
 }
 
@@ -59,16 +57,23 @@ static void emsy_btn_settle(struct work_struct *work)
 {
 	struct emsy_btn *b = container_of(to_delayed_work(work), struct emsy_btn, settle);
 	struct emsy_lcd *p = b->p;
-	int level = gpiod_get_value_cansleep(p->btns->desc[b->id]);
-	bool emit;
+	int level;
+	u64 now;
 
-	if (level < 0)
-		return;
-	mutex_lock(&p->btn_lock);
-	emit = debounce_timeout(&b->db, level);
-	mutex_unlock(&p->btn_lock);
-	if (emit)
-		emsy_btn_emit(p, b->id, level, ktime_get_ns());
+	mutex_lock(&b->lock);
+	now = ktime_get_ns();
+	if (b->db.window_open && now < b->db.window_end_ns) {
+		mod_delayed_work(system_wq, &b->settle,
+				 nsecs_to_jiffies(b->db.window_end_ns - now) + 1);
+		goto out;
+	}
+	level = gpiod_get_value_cansleep(p->btns->desc[b->id]);
+	if (level >= 0 && debounce_timeout(&b->db, now, level)) {
+		emsy_btn_emit(p, b->id, level, now);
+		mod_delayed_work(system_wq, &b->settle, nsecs_to_jiffies(EMSY_DEBOUNCE_NS) + 1);
+	}
+out:
+	mutex_unlock(&b->lock);
 }
 
 static struct emsy_lcd *file_btn(struct file *file)
@@ -147,33 +152,52 @@ static const struct file_operations emsy_btn_fops = {
 	.llseek = noop_llseek,
 };
 
+static void emsy_btn_cleanup(struct emsy_lcd *p, int count)
+{
+	while (--count >= 0) {
+		devm_free_irq(p->dev, p->btn[count].irq, &p->btn[count]);
+		cancel_delayed_work_sync(&p->btn[count].settle);
+		mutex_destroy(&p->btn[count].lock);
+	}
+}
+
 int emsy_btn_setup(struct emsy_lcd *p)
 {
 	int i, ret;
 
-	mutex_init(&p->btn_lock);
 	spin_lock_init(&p->ring_lock);
 	init_waitqueue_head(&p->wq);
 	atomic_set(&p->btn_open, 0);
 
 	for (i = 0; i < EMSY_BTN_COUNT; i++) {
 		struct emsy_btn *b = &p->btn[i];
-		int level = gpiod_get_value_cansleep(p->btns->desc[i]);
+		int level;
 
-		if (level < 0)
-			return level;
+		mutex_init(&b->lock);
+		level = gpiod_get_value_cansleep(p->btns->desc[i]);
+		if (level < 0) {
+			ret = level;
+			mutex_destroy(&b->lock);
+			goto err_irq;
+		}
 		b->p = p;
 		b->id = i;
 		b->db.reported = level;
 		INIT_DELAYED_WORK(&b->settle, emsy_btn_settle);
 		b->irq = gpiod_to_irq(p->btns->desc[i]);
-		if (b->irq < 0)
-			return dev_err_probe(p->dev, b->irq, "button %d has no IRQ\n", i);
+		if (b->irq < 0) {
+			ret = dev_err_probe(p->dev, b->irq, "button %d has no IRQ\n", i);
+			mutex_destroy(&b->lock);
+			goto err_irq;
+		}
 		ret = devm_request_threaded_irq(p->dev, b->irq, emsy_btn_hardirq, emsy_btn_thread,
 						IRQF_TRIGGER_RISING | IRQF_TRIGGER_FALLING |
 						IRQF_ONESHOT, "emsy_btn", b);
-		if (ret)
-			return dev_err_probe(p->dev, ret, "button %d IRQ\n", i);
+		if (ret) {
+			ret = dev_err_probe(p->dev, ret, "button %d IRQ\n", i);
+			mutex_destroy(&b->lock);
+			goto err_irq;
+		}
 	}
 
 	p->btn_misc.minor = MISC_DYNAMIC_MINOR;
@@ -181,17 +205,18 @@ int emsy_btn_setup(struct emsy_lcd *p)
 	p->btn_misc.fops = &emsy_btn_fops;
 	p->btn_misc.parent = p->dev;
 	p->btn_misc.mode = 0666;
-	return misc_register(&p->btn_misc);
+	ret = misc_register(&p->btn_misc);
+	if (ret)
+		goto err_irq;
+	return 0;
+
+err_irq:
+	emsy_btn_cleanup(p, i);
+	return ret;
 }
 
 void emsy_btn_teardown(struct emsy_lcd *p)
 {
-	int i;
-
 	misc_deregister(&p->btn_misc);
-	for (i = 0; i < EMSY_BTN_COUNT; i++) {
-		disable_irq(p->btn[i].irq);
-		cancel_delayed_work_sync(&p->btn[i].settle);
-	}
-	mutex_destroy(&p->btn_lock);
+	emsy_btn_cleanup(p, EMSY_BTN_COUNT);
 }

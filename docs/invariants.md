@@ -8,12 +8,13 @@ A `fix` commit must add or update a row here (enforced by `scripts/ci/check-fix-
 |----|-----------|------|-------------|--------|
 | I1 | From any valid cursor (row<=1, col<=16) one `lcd_text_step` keeps it valid; CHAR only when col<16; GOTO only to visible DDRAM; CLEAR homes. Inductive, so it holds for every byte sequence. | `emsy_lcd_text.c` | proof (`i1_text_step`) | proved |
 | I2 | `lcd_ddram_addr(row<=1, col<=15)` is in 0x00-0x0F or 0x40-0x4F | `emsy_lcd_text.c` | proof (`i2_ddram_addr`) | proved |
-| I3 | After `debounce_timeout(d, L)`: `reported == L`, window closed | `emsy_debounce.c` | proof (`i3_timeout_settles`) | proved |
+| I3 | On-time `debounce_timeout(d, now, L)`: `reported == L`; closes window if unchanged, emits and opens a new 20 ms window if changed; early/closed timeout is a no-op (C1/C2) | `emsy_debounce.c` | proof (`i3_timeout_settles`) | proved under A1 |
 | I4 | Every emit flips `reported`; no emit leaves it unchanged (emits alternate press/release) | `emsy_debounce.c` | proof (`i4_emits_alternate`) | proved under A1 |
-| A1 | Assumption: `now_ns < 2^63` (ktime from boot), so `now_ns + 20 ms` cannot overflow | `emsy_debounce.c` | assumption used by I4 | assumed |
+| I15 | Stale edges (`now_ns < window_end_ns`) are rejected even after the window closes; every emit (edge or timeout) opens a fresh 20 ms window (C1/C2) | `emsy_debounce.c` | proof (`i15_debounce_interval_and_stale`), `test_debounce_stale_and_edge_at_expiry`, property P2 | proved under A1 |
+| A1 | Assumption: `now_ns < 2^63` (ktime from boot), so `now_ns + 20 ms` cannot overflow | `emsy_debounce.c` | assumption used by I3, I4, I15, I24 | assumed |
 | I5 | Ring: `head < 32 && count <= 32` preserved by push/pop; empty pop is a no-op | `emsy_ring.c` | proof (`i5_ring_bounds`) | proved |
 | P1 | Random bytes -> ops -> HD44780 model shows the same screen as the spec rules; no write outside visible columns | `emsy_lcd_text.c` | property (`prop_lcd_text`) | tested |
-| P2 | Random edges + final timeout: reported == final level (no stuck button); emits alternate; edge emits >= 20 ms apart | `emsy_debounce.c` | property (`prop_debounce`) | tested |
+| P2 | Random edges (incl. stale timestamps) + early/on-time/closed timeouts: settled level matches; emits alternate; ALL consecutive emits (edge and timeout) >= 20 ms apart | `emsy_debounce.c` | property (`prop_debounce`) | tested |
 | P3 | Ring == unbounded queue keeping the newest 32 | `emsy_ring.c` | property (`prop_ring`) | tested |
 
 Mutation check (2026-12-14): `col >= 16` -> `col > 16` in `lcd_text_step` was caught by I1 (CBMC), P1 and `test_text_overflow_dropped`.
@@ -57,11 +58,13 @@ Mutation (2026-12-14): an unfreed `kmalloc` in `emsy_lcd_probe` was reported by 
 | ID | Invariant | Code | Verified by | Status |
 |----|-----------|------|-------------|--------|
 | I7 | Nothing that can sleep runs in the hard IRQ handler (it only stores `ktime_get_ns()`) | `buttons.c` | runtime (lockdep wait-context, DEBUG_ATOMIC_SLEEP) | tested; mutant (`gpiod_get_value_cansleep` in the hard handler) caught: lockdep "invalid wait context" + VM hang fails the run |
-| I9 | `rmmod` then `insmod` leaves no leak or use-after-free | `core.c`, `lcd.c`, `buttons.c` | runtime (KASAN, kmemleak) + VM `rmmod_insmod` | tested |
-| I11 | A tap shorter than the 20 ms window still produces its release (settle work re-reads the level) | `buttons.c` + `emsy_debounce.c` | VM `short_tap`, property P2, proof I3 | tested; mutant (no settle work) caught by `short_tap`, `bounce_single_press`, `lcd_test_interactive` |
-| I12 | Edges inside the window after an accepted edge produce no event; a later event is >= 20 ms after it | `buttons.c` | VM `bounce_single_press` (timestamp rule, robust to VM latency), property P2 | tested |
-| I13 | Queue keeps the newest 32 events; timestamps non-decreasing and non-zero | `buttons.c`, `emsy_ring.c` | VM `overflow_keeps_newest`, `timestamps_monotonic`, proof I5, property P3 | tested |
+| I9 | `rmmod` then `insmod` leaves no leak or use-after-free; partial `emsy_btn_setup` failure unwinds via `emsy_btn_cleanup` (C3); `debugfs_remove_recursive` runs before `emsy_lcd_teardown` and `misc_register` precedes `debugfs_create_file` with `mutex_destroy` on error (C11) | `core.c`, `lcd.c`, `buttons.c` | runtime (KASAN, kmemleak) + VM `rmmod_insmod` + code review | pending CI `vm`/`pi` rebuild after C3/C11 edits |
+| I11 | A tap shorter than the 20 ms window still produces its release (settle work re-reads the level while holding per-button `b->lock`, capturing `now` before GPIO read) | `buttons.c` + `emsy_debounce.c` | VM `short_tap`, property P2, proof I3 | tested; mutant (no settle work) caught by `short_tap`, `bounce_single_press`, `lcd_test_interactive` |
+| I12 | Edges inside the 20 ms window after any accepted edge OR timeout emit produce no event; a later event on the same button is >= 20 ms after it | `buttons.c`, `emsy_debounce.c` | VM `bounce_single_press`, property P2, proofs I15, I24 | proved under A1 |
+| I13 | Queue keeps the newest 32 events; per-button timestamps are non-decreasing and non-zero (events across different buttons may interleave because each button has its own IRQ thread and mutex `b->lock`, as handled by `user/duel.h`) | `buttons.c`, `emsy_ring.c` | VM `overflow_keeps_newest`, `timestamps_monotonic`, proofs I5, I24, property P3 | proved (per-button model) |
 | I14 | Single opener: a second `open("/dev/buttons")` gets EBUSY; empty non-blocking read gets EAGAIN; a read smaller than one event gets EINVAL | `buttons.c` | `lcd_test` (`buttons_busy`, `buttons_nonblock`, `buttons_short_read`), VM `busy_message` | tested |
+| I24 | Per-button concurrency protocol (`b->lock -> ring_lock`, GPIO read + debounce + emit under `b->lock`, `now` captured before GPIO read in `settle`): zero lock inversion, alternating press/release, monotonic timestamps >= 20 ms apart | `buttons_conc_harness.c` linked to real `emsy_debounce.c` + `emsy_ring.c` | proof (`i24_buttons_conc`) | proved on protocol model; does **not** replace kernel runtime checks (lockdep/KASAN/kmemleak/C3/C11) on CI `vm` |
+| C4 | Documented implicit contracts: (1) `emsy_btn_read` drops a popped batch if `copy_to_user` returns `-EFAULT` (matches Linux `evdev`); (2) `emsy_lcd_write` holds `lcd_lock` per `<= 64`-byte chunk (atomic for a full 32-cell screen); (3) `LCD_IOC_SET_CUSTOM_CHAR` restores DDRAM to `min(cur.col, 15)` while `cur.col == 16` still drops overflow writes | `buttons.c`, `lcd.c` | code review | documented |
 
 Test-side bugs found while making these checks honest: `timestamps_monotonic` passed on empty input
 (now requires data); `busy_message` raced its own helper process (the shell now holds the device on fd 3).

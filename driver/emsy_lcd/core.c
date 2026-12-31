@@ -57,7 +57,9 @@ static int emsy_lcd_probe(struct platform_device *pdev)
 	return 0;
 
 err_lcd:
+	debugfs_remove_recursive(p->dbg_dir);
 	emsy_lcd_teardown(p);
+	return ret;
 err_dbg:
 	debugfs_remove_recursive(p->dbg_dir);
 	return ret;
@@ -68,8 +70,8 @@ static void emsy_lcd_remove(struct platform_device *pdev)
 	struct emsy_lcd *p = platform_get_drvdata(pdev);
 
 	emsy_btn_teardown(p);
-	emsy_lcd_teardown(p);
 	debugfs_remove_recursive(p->dbg_dir);
+	emsy_lcd_teardown(p);
 }
 
 static const struct of_device_id emsy_lcd_of_match[] = {

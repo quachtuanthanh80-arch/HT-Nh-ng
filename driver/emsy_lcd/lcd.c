@@ -262,19 +262,25 @@ static const struct file_operations emsy_xfer_fops = {
 
 int emsy_lcd_setup(struct emsy_lcd *p)
 {
+	int ret;
+
 	mutex_init(&p->lcd_lock);
 	mutex_lock(&p->lcd_lock);
 	emsy_lcd_hw_init(p);
 	mutex_unlock(&p->lcd_lock);
-
-	debugfs_create_file("xfer", 0600, p->dbg_dir, p, &emsy_xfer_fops);
 
 	p->lcd_misc.minor = MISC_DYNAMIC_MINOR;
 	p->lcd_misc.name = "lcd";
 	p->lcd_misc.fops = &emsy_lcd_fops;
 	p->lcd_misc.parent = p->dev;
 	p->lcd_misc.mode = 0666;
-	return misc_register(&p->lcd_misc);
+	ret = misc_register(&p->lcd_misc);
+	if (ret) {
+		mutex_destroy(&p->lcd_lock);
+		return ret;
+	}
+	debugfs_create_file("xfer", 0600, p->dbg_dir, p, &emsy_xfer_fops);
+	return 0;
 }
 
 void emsy_lcd_teardown(struct emsy_lcd *p)

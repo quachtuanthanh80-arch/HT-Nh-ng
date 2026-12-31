@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * P2: for any edge sequence followed by the window timeout at the final level,
- * the reported level equals the final level (no stuck button), emitted levels
- * strictly alternate, and two edge-emits are never closer than the window.
+ * P2: for any sequence of edges (including stale timestamps < now) and
+ * timeouts (early, on-time, or already closed), emitted levels strictly
+ * alternate (I4), ALL consecutive emits are >= 20 ms apart with monotonic
+ * timestamps (I12/I13), and a final on-time timeout settles reported == level
+ * (opening a new 20 ms window if it emitted).
  */
 #include "prop.h"
 #include "emsy_debounce.h"
@@ -15,26 +17,50 @@ int main(void)
 	PROP_FOR_EACH_ITER {
 		struct debounce d = { .reported = false };
 		bool level = false, have_emit = false, last_emit = false;
-		u64 now = prop_below(1000) * MS, last_edge_emit = 0;
-		int n = (int)prop_below(30), i;
-		int have_edge_emit = 0;
+		u64 now = prop_below(1000) * MS, last_emit_ns = 0;
+		int n = (int)prop_below(40), i;
 
 		for (i = 0; i < n; i++) {
-			now += prop_below(50 * MS);
-			level = prop_below(2);
-			if (debounce_edge(&d, now, level)) {
-				PROP_ASSERT(!have_emit || last_emit != level);
-				PROP_ASSERT(!have_edge_emit || now - last_edge_emit >= EMSY_DEBOUNCE_NS);
-				have_emit = true;
-				last_emit = level;
-				have_edge_emit = 1;
-				last_edge_emit = now;
+			if (prop_below(3) == 0) {
+				u64 t = now + prop_below(40 * MS);
+
+				now = t;
+				level = prop_below(2);
+				if (debounce_timeout(&d, t, level)) {
+					PROP_ASSERT(!have_emit || last_emit != level);
+					PROP_ASSERT(!have_emit || t >= last_emit_ns + EMSY_DEBOUNCE_NS);
+					have_emit = true;
+					last_emit = level;
+					last_emit_ns = t;
+				}
+			} else {
+				u64 ts = now;
+
+				if (prop_below(5) == 0 && ts > 0)
+					ts -= prop_below(ts < 40 * MS ? ts : 40 * MS);
+				else
+					now += prop_below(50 * MS), ts = now;
+				level = prop_below(2);
+				if (debounce_edge(&d, ts, level)) {
+					PROP_ASSERT(!have_emit || last_emit != level);
+					PROP_ASSERT(!have_emit || ts >= last_emit_ns + EMSY_DEBOUNCE_NS);
+					have_emit = true;
+					last_emit = level;
+					last_emit_ns = ts;
+				}
 			}
 		}
-		if (debounce_timeout(&d, level))
-			PROP_ASSERT(!have_emit || last_emit != level);
-		PROP_ASSERT(d.reported == level);
-		PROP_ASSERT(!d.window_open);
+		if (d.window_open) {
+			u64 end = d.window_end_ns;
+
+			if (end > now)
+				now = end;
+			if (debounce_timeout(&d, now, level)) {
+				PROP_ASSERT(!have_emit || last_emit != level);
+				PROP_ASSERT(!have_emit || now >= last_emit_ns + EMSY_DEBOUNCE_NS);
+			}
+			PROP_ASSERT(d.reported == level);
+		}
 	}
 	return 0;
 }
