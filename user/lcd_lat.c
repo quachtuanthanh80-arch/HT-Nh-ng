@@ -8,7 +8,7 @@
  *
  *   -n N   stop after N presses
  *   -q MS  stop after MS milliseconds without a press
- * Exit 2: cannot open, 3: device busy, 4: LCD write failed.
+ * Exit 2: cannot open, 3: device busy, 4: LCD write or button read/poll failed.
  * The LCD never shows the count, so the operator's own count stays independent.
  */
 #include <errno.h>
@@ -73,7 +73,7 @@ int main(int argc, char **argv)
 		if (n != (ssize_t)sizeof(ev)) {
 			int pr;
 
-			if (n < 0 && errno != EAGAIN && errno != EINTR)
+			if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
 				return 4;
 			pr = poll(&pfd, 1, quiet);
 			if (pr == 0)

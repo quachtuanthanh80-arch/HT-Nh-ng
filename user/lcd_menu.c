@@ -144,6 +144,7 @@ int main(void)
 		struct pollfd pfd = { .fd = bfd, .events = POLLIN };
 		struct emsy_btn_event ev;
 		uint64_t now;
+		ssize_t n;
 		int pr;
 
 		pr = poll(&pfd, 1, POLL_MS);
@@ -151,7 +152,7 @@ int main(void)
 			return 1;
 		if (pr > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)))
 			return 1;
-		while (read(bfd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+		while ((n = read(bfd, &ev, sizeof(ev))) == (ssize_t)sizeof(ev)) {
 			enum screen before = m.scr;
 
 			if (!ev.pressed)
@@ -172,6 +173,8 @@ int main(void)
 			else
 				duel_press(&d, ev.button == EMSY_BTN_DOWN, ev.timestamp_ns);
 		}
+		if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR))
+			return 1;
 
 		now = mono_ns();
 		memset(next, 0, sizeof(next));

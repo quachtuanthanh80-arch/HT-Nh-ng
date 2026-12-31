@@ -18,8 +18,8 @@ void i20_screen_diff(void)
 	int c, n, i;
 
 	for (c = 0; c < 16; c++) {
-		a[c] = nondet_bool() ? 'b' : 'a';
-		b[c] = 'a';
+		b[c] = (char)('a' + c);
+		a[c] = nondet_bool() ? (char)('A' + c) : b[c];
 	}
 	a[16] = '\0';
 	b[16] = '\0';
@@ -40,7 +40,7 @@ void i20_screen_diff(void)
 			}
 			same = a[c] == b[c] ? same + 1 : 0;
 			__CPROVER_assert(same <= 2, "I20 max 2 unchanged cells merged");
-			__CPROVER_assert(w[i].text[c - w[i].col] == 'a', "I20 text matches target");
+			__CPROVER_assert(w[i].text[c - w[i].col] == b[c], "I20 text matches target");
 		}
 	}
 	for (c = 0; c < 16; c++) {
