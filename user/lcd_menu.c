@@ -97,11 +97,13 @@ static void draw(int lfd, char shown[2][17], const char next[2][17])
 static void measure_press(int lfd, struct lat *l, char shown[2][17], uint64_t event_ns)
 {
 	char lines[2][17];
+	uint64_t done;
 
 	lat_render(l, lines);
 	if (lcd_put_lines(lfd, lines[0], lines[1]))
 		return;
-	lat_add(l, mono_ns() - event_ns);
+	done = mono_ns();
+	lat_add(l, done >= event_ns ? done - event_ns : 0);
 	snprintf(shown[0], 17, "%-16s", lines[0]);
 	snprintf(shown[1], 17, "%-16s", lines[1]);
 }
@@ -142,8 +144,13 @@ int main(void)
 		struct pollfd pfd = { .fd = bfd, .events = POLLIN };
 		struct emsy_btn_event ev;
 		uint64_t now;
+		int pr;
 
-		poll(&pfd, 1, POLL_MS);
+		pr = poll(&pfd, 1, POLL_MS);
+		if (pr < 0 && errno != EINTR)
+			return 1;
+		if (pr > 0 && (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)))
+			return 1;
 		while (read(bfd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
 			enum screen before = m.scr;
 

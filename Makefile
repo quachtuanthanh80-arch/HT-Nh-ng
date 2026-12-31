@@ -6,6 +6,8 @@ lint:
 	@bash scripts/lint.sh
 check:
 	@for t in test/ci/test_*.sh; do bash $$t || exit 1; done
+	@bash scripts/sd/test-install-sdcard.sh
+	@python3 test/ci/test_plot_prop.py
 	@if [ -f test/unit/Makefile ]; then $(MAKE) -s -C test/unit check; fi
 prop:
 	@if [ -f test/prop/Makefile ]; then $(MAKE) -s -C test/prop prop; fi

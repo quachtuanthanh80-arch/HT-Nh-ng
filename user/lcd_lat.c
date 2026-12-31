@@ -68,10 +68,23 @@ int main(int argc, char **argv)
 	pfd.fd = bfd;
 	while (got != want) {
 		unsigned long long read_ns, done_ns;
+		ssize_t n = read(bfd, &ev, sizeof(ev));
 
-		if (read(bfd, &ev, sizeof(ev)) != (ssize_t)sizeof(ev)) {
-			if (poll(&pfd, 1, quiet) == 0)
+		if (n != (ssize_t)sizeof(ev)) {
+			int pr;
+
+			if (n < 0 && errno != EAGAIN && errno != EINTR)
+				return 4;
+			pr = poll(&pfd, 1, quiet);
+			if (pr == 0)
 				break;
+			if (pr < 0) {
+				if (errno == EINTR)
+					continue;
+				return 4;
+			}
+			if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL))
+				return 4;
 			continue;
 		}
 		read_ns = mono_ns();

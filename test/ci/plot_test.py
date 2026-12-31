@@ -132,6 +132,41 @@ class Numbers(unittest.TestCase):
         b, _ = pm.bursts(self.edges((17, 0, 0), (17, 1, 0.1)))
         self.assertEqual(b[0]["kind"], "glitch")
 
+    def test_percentile_empty_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            pm.percentile([], 50)
+
+    def test_hist_bins_and_axis_max_zero_floor(self):
+        bins = pm.hist_bins(0.0)
+        self.assertEqual(len(bins), 41)
+        self.assertEqual(bins[0], 0.0)
+        self.assertTrue(all(a < b for a, b in zip(bins, bins[1:])))
+        self.assertGreater(bins[-1], 0.0)
+        self.assertGreater(pm.axis_max(0.0, 1.5), 0.0)
+        self.assertAlmostEqual(pm.axis_max(10.0, 1.5), 15.0)
+
+    def test_parse_csv_lines_in_memory(self):
+        lines = ["# kernel=k", HEAD, "1,0,10,20,30"]
+        meta, rows = pm.parse_csv_lines(lines, pm.COLUMNS["idle"])
+        self.assertEqual(meta["kernel"], "k")
+        self.assertEqual(len(rows), 1)
+        with self.assertRaises(pm.BadFile):
+            pm.parse_csv_lines([HEAD, "1,0,30,20,10"], pm.COLUMNS["idle"])
+
+    def test_draw_charts_zero_latency_and_boot(self):
+        try:
+            import matplotlib  # noqa: F401
+        except ImportError:
+            self.skipTest("matplotlib not installed")
+        data = {
+            "idle": [("idle-0.csv", {}, [{"seq": 1, "button": 0, "irq_ns": 5, "read_ns": 5, "done_ns": 5}])],
+            "boot": [("boot.csv", {}, [{"kernel": "6.12-emsy-builtin", "boot_id": "b1", "probed_s": 0.0}])],
+        }
+        with tempfile.TemporaryDirectory() as out_dir:
+            names = pm.draw_charts(data, out_dir)
+            self.assertIn("latency.png", names)
+            self.assertIn("boot.png", names)
+
 
 if __name__ == "__main__":
     unittest.main()
