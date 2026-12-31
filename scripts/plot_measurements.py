@@ -32,36 +32,54 @@ class BadFile(Exception):
     """The file cannot be used as a measurement."""
 
 
-def read_csv(path, columns=None):
+def parse_csv_lines(lines, columns=None):
     """Returns (metadata from the "# key=value" lines, rows as dictionaries)."""
     meta, rows, header = {}, [], None
-    with open(path, encoding="utf-8-sig") as f:
-        for number, line in enumerate(f, 1):
-            line = line.strip()
-            if line.startswith("#"):
-                key, _, value = line[1:].partition("=")
-                meta[key.strip()] = value.strip()
-            elif line and header is None:
-                header = line.split(",")
-                if header != (columns or header):
-                    raise BadFile(f"cột không đúng: {line}")
-            elif line:
-                try:
-                    row = {k: CONVERT.get(k, int)(v) for k, v in zip(header, line.split(","), strict=True)}
-                except ValueError:
-                    raise BadFile(f"dòng {number} hỏng hoặc bị cắt: {line}") from None
-                if "irq_ns" in row and not row["irq_ns"] <= row["read_ns"] <= row["done_ns"]:
-                    raise BadFile(f"dòng {number} có thời gian sai thứ tự: {line}")
-                rows.append(row)
+    for number, line in enumerate(lines, 1):
+        line = line.strip()
+        if line.startswith("#"):
+            key, _, value = line[1:].partition("=")
+            meta[key.strip()] = value.strip()
+        elif line and header is None:
+            header = line.split(",")
+            if header != (columns or header):
+                raise BadFile(f"cột không đúng: {line}")
+        elif line:
+            try:
+                row = {k: CONVERT.get(k, int)(v) for k, v in zip(header, line.split(","), strict=True)}
+            except ValueError:
+                raise BadFile(f"dòng {number} hỏng hoặc bị cắt: {line}") from None
+            if "irq_ns" in row and not row["irq_ns"] <= row["read_ns"] <= row["done_ns"]:
+                raise BadFile(f"dòng {number} có thời gian sai thứ tự: {line}")
+            rows.append(row)
     if not rows:
         raise BadFile("không có số liệu")
     return meta, rows
 
 
+def read_csv(path, columns=None):
+    """Returns (metadata from the "# key=value" lines, rows as dictionaries)."""
+    with open(path, encoding="utf-8-sig") as f:
+        return parse_csv_lines(f, columns)
+
+
 def percentile(values, p):
     """Nearest-rank percentile: always one of the measured values."""
+    if not values:
+        raise ValueError("không có giá trị")
     ordered = sorted(values)
     return ordered[max(0, math.ceil(p / 100 * len(ordered)) - 1)]
+
+
+def hist_bins(top, count=40):
+    """Strictly increasing histogram bin edges with a positive floor when top == 0."""
+    hi = (top if top > 0 else 1.0) * 1.02
+    return [hi * i / count for i in range(count + 1)]
+
+
+def axis_max(val, scale):
+    """Positive upper axis bound even when all plotted samples are zero."""
+    return (val if val > 0 else 1.0) * scale
 
 
 def latency_stats(rows):
@@ -213,7 +231,7 @@ def draw_charts(data, out_dir):
     stats = {m: latency_stats(all_rows(data, m)) for m in modes}
     if modes:
         top = max(s["max"] for s in stats.values())
-        bins = [top * 1.02 * i / 40 for i in range(41)]
+        bins = hist_bins(top)
         fig, axes = plt.subplots(len(modes), 1, figsize=(6.5, 1 + 1.7 * len(modes)), sharex=True, sharey=True,
                                  squeeze=False, layout="constrained")
         for ax, m in zip(axes[:, 0], modes):
@@ -224,7 +242,7 @@ def draw_charts(data, out_dir):
             ax.grid(axis="y", color=GRID, linewidth=0.8)
             ax.set_ylabel("Số lần nhấn")
         axes[-1, 0].set_xlabel("Từ lúc nhấn đến khi gửi xong 32 ký tự ra LCD (ms)")
-        axes[-1, 0].set_xlim(0, top * 1.02)
+        axes[-1, 0].set_xlim(0, axis_max(top, 1.02))
         save(fig, "latency.png", "Độ trễ từ nút nhấn đến LCD")
 
         fig, ax = plt.subplots(figsize=(6.5, 1.6 + 0.5 * len(modes)), layout="constrained")
@@ -237,7 +255,7 @@ def draw_charts(data, out_dir):
             ax.text(s["mean"], y, f"  {s['mean_wake']:.2f} + {s['mean_draw']:.2f} = {s['mean']:.2f} ms", va="center")
         ax.set_yticks(range(len(modes)), [LABEL[m] for m in modes])
         ax.set_ylim(len(modes) - 0.5, -0.5)
-        ax.set_xlim(0, max(s["mean"] for s in stats.values()) * 1.5)
+        ax.set_xlim(0, axis_max(max(s["mean"] for s in stats.values()), 1.5))
         ax.set_xlabel("Trung bình (ms)")
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         fig.legend(loc="outside lower left", ncols=2, frameon=False)
@@ -257,7 +275,7 @@ def draw_charts(data, out_dir):
         ax.text(DEBOUNCE_MS, -0.62, f"cửa sổ chống dội {DEBOUNCE_MS} ms ", ha="right", va="bottom", color=INK2)
         ax.set_yticks(range(len(BUTTONS)), list(BUTTONS.values()))
         ax.set_ylim(len(BUTTONS) - 0.5, -0.7)
-        ax.set_xlim(0, max([DEBOUNCE_MS] + [b["ms"] for b in found]) * 1.05)
+        ax.set_xlim(0, axis_max(max([DEBOUNCE_MS] + [b["ms"] for b in found]), 1.05))
         ax.set_xlabel("Từ lần đổi mức đầu đến lần đổi mức cuối (ms); 0 = không dội")
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         fig.legend(loc="outside lower left", ncols=2, frameon=False)
@@ -271,7 +289,7 @@ def draw_charts(data, out_dir):
             ax.text(max(t), y, f"   trung bình {sum(t) / len(t):.2f} s (n = {len(t)})", va="center")
         ax.set_yticks(range(len(times)), [k for k, _ in times])
         ax.set_ylim(len(times) - 0.5, -0.5)
-        ax.set_xlim(0, max(max(t) for _, t in times) * 1.6)
+        ax.set_xlim(0, axis_max(max(max(t) for _, t in times), 1.6))
         ax.set_xlabel("Giây từ lúc kernel bắt đầu chạy; mỗi chấm là một lần khởi động")
         ax.grid(axis="x", color=GRID, linewidth=0.8)
         save(fig, "boot.png", "Khi nào driver sẵn sàng")

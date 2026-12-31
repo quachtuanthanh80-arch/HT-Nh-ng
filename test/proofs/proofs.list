@@ -3,6 +3,17 @@ lcd_text_harness.c i1_text_step driver/emsy_lcd/emsy_lcd_text.c
 lcd_text_harness.c i2_ddram_addr driver/emsy_lcd/emsy_lcd_text.c
 debounce_harness.c i3_timeout_settles driver/emsy_lcd/emsy_debounce.c
 debounce_harness.c i4_emits_alternate driver/emsy_lcd/emsy_debounce.c
+debounce_harness.c i15_debounce_interval_and_stale driver/emsy_lcd/emsy_debounce.c
 ring_harness.c i5_ring_bounds driver/emsy_lcd/emsy_ring.c
+buttons_conc_harness.c i24_buttons_conc driver/emsy_lcd/emsy_debounce.c driver/emsy_lcd/emsy_ring.c
 sysstat_harness.c i8_cpu_percent user/sysstat.c
+sysstat_harness.c i16_sysstat_sum_cpu user/sysstat.c
 bars_harness.c i10_bar_render user/bars.c
+bars_harness.c i17_bar_glyph user/bars.c
+clockfmt_harness.c i18_clock_normalize user/clockfmt.c
+latency_harness.c i19_latency_add user/latency.c
+latency_harness.c i19_latency_avg user/latency.c
+screen_harness.c i20_screen_diff user/screen.c
+menu_harness.c i21_menu_button user/menu.c
+duel_harness.c i22_duel_fairness user/duel.c
+duel_harness.c i23_duel_who_bounds user/duel.c

@@ -1,0 +1,20 @@
+# Fixed-seed property regressions: "<test> <seed> [iters]" (blank/# skipped, default iters=1000).
+# Each active line below was verified in a temp copy to FAIL on its corresponding mutant
+# (see scripts/ci/mutation-check.sh) and PASS on the fixed code.
+#
+# Non-PRNG / structural / historical bug mappings:
+#   6e9051d, splat_check -> test/vm/vm_tests.sh (runtime lockdep/KASAN/kmemleak)
+#   C3 (probe unwind), C11 (debugfs UAF), no settle -> test/vm/vm_tests.sh + code review
+#   C4 (evdev -EFAULT drop, 64B chunk lock, DDRAM restore) -> docs/invariants.md
+#   C1/C2 concurrency (b->lock across emit & settle) -> test/proofs/buttons_conc_harness.c (i24_buttons_conc) + test_debounce
+#   C10 (plot zero bins / empty percentile / unsorted bursts) -> test/ci/plot_test.py + test/ci/test_plot_prop.py
+#   C12 (lcd_lat/lcd_menu poll error exit & underflow guard) -> user/ compile check + cppcheck + code review
+#   screen MERGE_GAP=3, menu BACK, duel who/add-overflow -> test_screen, i21_menu_button, i23_duel_who_bounds, test_duel
+
+prop_lcd_text 1 100
+prop_debounce 1 200
+prop_sysstat 1 20
+prop_bars 1 50
+prop_duel 1 500
+prop_latency 1 50
+prop_clockfmt 1 20

@@ -18,3 +18,6 @@ Full arm64 `defconfig` baseline: not measured on this machine; the loop it would
 | 2026-12-14 | driver-only change -> module rebuild + VM boot + all VM tests | 53 | 60 | yes |
 | 2026-12-14 | (before the gpiolib assert fix) driver-only VM loop with menu tests | 115 | 60 | over budget |
 | 2026-12-29 | CI `pi` job: both Pi kernels from an empty ccache, checks, payload upload | 4489 | 7200 (job timeout) | yes |
+| 2026-12-31 | host `make fast` components without `checkpatch.pl` (shellcheck 0.7 s, cppcheck 1.1 s, check 2.7 s, prop 20k 0.3 s, 18 CBMC proofs 35.0 s, line+branch cover 0.2 s) | 40.0 | 60 | yes |
+| 2026-12-31 | host `make fast` components projected with CI `PROP_ITERS=100000` (prop 100k measured 1.1 s) | 40.8 | 60 | yes |
+| 2026-12-31 | `make mutate` (18/18 mutants killed in `mktemp -d`, outside `make fast`; mostly `buttons_conc_unlock_before_emit` SAT solve) | ~254 | n/a | separate target |

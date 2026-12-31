@@ -30,12 +30,13 @@ $(B)/%: %.c check.h $$(SRC_$$*)
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -o $@ $(abspath $<) $(abspath $(SRC_$*))
 
-# 100 % line coverage of every source under test.
+# 100 % line and branch coverage of every source under test.
 cover: check
 	@gcovr --root ../.. --object-directory $(B) --filter '../../(driver|user)/' \
-		--fail-under-line 100 --print-summary --txt $(B)/coverage.txt >/dev/null \
+		--txt-metric branch --fail-under-line 100 --fail-under-branch 100 \
+		--print-summary --txt $(B)/coverage.txt >/dev/null \
 		|| { cat $(B)/coverage.txt; exit 1; }
-	@tail -n 3 $(B)/coverage.txt
+	@tail -n 4 $(B)/coverage.txt
 
 clean:
 	rm -rf $(B)

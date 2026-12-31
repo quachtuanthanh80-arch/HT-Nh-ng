@@ -34,7 +34,8 @@ struct emsy_btn {
 	u8 id;				/* EMSY_BTN_* */
 	int irq;
 	u64 edge_ns;			/* written by the hard IRQ handler */
-	struct debounce db;		/* protected by btn_lock */
+	struct mutex lock;		/* serializes GPIO read, debounce, emit; before ring_lock */
+	struct debounce db;		/* protected by lock */
 	struct delayed_work settle;	/* re-reads the level when the window ends */
 };
 
@@ -56,8 +57,7 @@ struct emsy_lcd {
 
 	/* buttons */
 	struct emsy_btn btn[EMSY_BTN_COUNT];
-	struct mutex btn_lock;		/* debounce state */
-	spinlock_t ring_lock;		/* ring */
+	spinlock_t ring_lock;		/* ring (locked after btn->lock) */
 	struct emsy_ring ring;
 	wait_queue_head_t wq;
 	atomic_t btn_open;		/* single opener */

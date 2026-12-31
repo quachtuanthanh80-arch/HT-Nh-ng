@@ -6,12 +6,13 @@
 
 struct lat {
 	unsigned int n;
-	uint64_t sum_ns;
+	unsigned __int128 sum_ns;
 	uint64_t max_ns;
 };
 
 void lat_init(struct lat *l);
 void lat_add(struct lat *l, uint64_t ns);
+uint64_t lat_avg_ns(const struct lat *l);
 void lat_render(const struct lat *l, char lines[2][17]);
 
 #endif

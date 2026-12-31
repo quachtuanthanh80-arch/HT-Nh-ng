@@ -15,7 +15,7 @@
 #define DUEL_NOBODY_NS 5000000000ULL	/* no press this long after "BAM!": round cancelled */
 
 enum duel_state { D_IDLE, D_WAITING, D_GO_DUE, D_GO, D_DONE };
-enum duel_result { DR_NONE, DR_WIN, DR_FOUL, DR_TIE, DR_NOBODY };
+enum duel_result { DR_NONE, DR_WIN, DR_FOUL, DR_BOTH_FOUL, DR_TIE, DR_NOBODY };
 
 /* player 0 is A, player 1 is B */
 struct duel {
@@ -23,7 +23,8 @@ struct duel {
 	enum duel_result res;
 	int winner;
 	uint64_t start_ns;
-	uint64_t go_at_ns;
+	uint64_t start_now_ns;
+	uint64_t wait_ns;
 	uint64_t shown_ns;	/* UINT64_MAX until "BAM!" is on the screen */
 	uint64_t press_ns[2];
 	int pressed[2];

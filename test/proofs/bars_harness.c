@@ -25,3 +25,15 @@ void i10_bar_render(void)
 			__CPROVER_assert(buf[i] == 'x', "I10 nothing written past cells");
 	}
 }
+
+void i17_bar_glyph(void)
+{
+	unsigned char rows[8];
+	unsigned int level = nondet_uint(), i;
+
+	bar_glyph(level, rows);
+	for (i = 0; i < 8; i++) {
+		__CPROVER_assert(rows[i] <= 0x1F, "I17 5-bit pixel mask");
+		__CPROVER_assert(rows[i] == rows[0], "I17 uniform glyph rows");
+	}
+}

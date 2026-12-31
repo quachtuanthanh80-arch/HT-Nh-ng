@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -13,10 +14,19 @@ void lat_init(struct lat *l)
 
 void lat_add(struct lat *l, uint64_t ns)
 {
+	if (l->n == UINT_MAX)
+		return;
 	l->n++;
 	l->sum_ns += ns;
 	if (ns > l->max_ns)
 		l->max_ns = ns;
+}
+
+uint64_t lat_avg_ns(const struct lat *l)
+{
+	if (!l->n)
+		return 0;
+	return (uint64_t)(l->sum_ns / l->n);
 }
 
 /* At most 4 characters: one decimal below 100 ms, whole ms above, capped at 9999. */
@@ -40,7 +50,7 @@ void lat_render(const struct lat *l, char lines[2][17])
 		snprintf(lines[1], 17, "Bam UP/DOWN/OK");
 		return;
 	}
-	format_ms(avg, l->sum_ns / l->n);
+	format_ms(avg, lat_avg_ns(l));
 	format_ms(max, l->max_ns);
 	snprintf(lines[1], 17, "TB %.4s MAX %.4s", avg, max);
 	if (strlen(lines[1]) <= 14) /* otherwise the numbers need the unit's two cells */

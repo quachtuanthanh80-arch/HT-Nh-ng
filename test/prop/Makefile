@@ -1,4 +1,4 @@
-# Property tests. Fixed-seed regressions (regressions.txt: "<test> <seed>") run first.
+# Property tests. Fixed-seed regressions (regressions.txt: "<test> <seed> [iters]") run first.
 CC ?= gcc
 DRV := ../../driver/emsy_lcd
 USR := ../../user
@@ -14,6 +14,7 @@ SRC_prop_latency  := $(USR)/latency.c
 SRC_prop_sysstat  := $(USR)/sysstat.c
 SRC_prop_menu     := $(USR)/menu.c
 SRC_prop_screen   := $(USR)/screen.c
+SRC_prop_clockfmt := $(USR)/clockfmt.c
 
 PROPS := $(patsubst %.c,%,$(wildcard prop_*.c))
 BINS := $(addprefix $(B)/,$(PROPS))
@@ -21,7 +22,10 @@ BINS := $(addprefix $(B)/,$(PROPS))
 .PHONY: prop clean
 prop: $(BINS)
 	@set -e; if [ -s regressions.txt ]; then \
-		while read -r t s; do [ -n "$$t" ] && PROP_SEED=$$s ./$(B)/$$t >/dev/null; done < regressions.txt; fi
+		while read -r t s it || [ -n "$$t" ]; do \
+			case "$$t" in ''|'#'*) continue ;; esac; \
+			PROP_SEED=$$s PROP_ITERS=$${it:-1000} ./$(B)/$$t >/dev/null; \
+		done < regressions.txt; fi
 	@set -e; for t in $(BINS); do ./$$t; done
 
 .SECONDEXPANSION:
