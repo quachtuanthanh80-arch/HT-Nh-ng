@@ -9,3 +9,5 @@ sysstat_harness.c i16_sysstat_sum_cpu user/sysstat.c
 bars_harness.c i10_bar_render user/bars.c
 bars_harness.c i17_bar_glyph user/bars.c
 clockfmt_harness.c i18_clock_normalize user/clockfmt.c
+latency_harness.c i19_latency_add user/latency.c
+latency_harness.c i19_latency_avg user/latency.c

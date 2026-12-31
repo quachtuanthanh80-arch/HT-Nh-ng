@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <limits.h>
 #include <string.h>
 #include "check.h"
 #include "latency.h"
@@ -22,6 +23,7 @@ static void test_lat_empty(void)
 	struct lat l;
 
 	lat_init(&l);
+	CHECK_EQ(lat_avg_ns(&l), 0);
 	expect_lines(&l, "NUT->LCD     n=0", "Bam UP/DOWN/OK");
 }
 
@@ -65,11 +67,35 @@ static void test_lat_large_count(void)
 	expect_lines(&l, "NUT->LCD n=99999", "TB 0.0 MAX 0.0ms");
 }
 
+static void test_lat_u64_max_no_overflow(void)
+{
+	struct lat l;
+
+	lat_init(&l);
+	lat_add(&l, UINT64_MAX);
+	lat_add(&l, UINT64_MAX);
+	lat_add(&l, 0);
+	lat_add(&l, UINT64_MAX);
+	CHECK_EQ(l.max_ns, UINT64_MAX);
+	CHECK(lat_avg_ns(&l) == (uint64_t)(((unsigned __int128)UINT64_MAX * 3) / 4));
+}
+
+static void test_lat_count_saturates(void)
+{
+	struct lat l = { .n = UINT_MAX, .sum_ns = UINT_MAX, .max_ns = 1 };
+
+	lat_add(&l, 500);
+	CHECK_EQ(l.n, UINT_MAX);
+	CHECK(lat_avg_ns(&l) <= l.max_ns);
+}
+
 int main(void)
 {
 	RUN(test_lat_empty);
 	RUN(test_lat_average_and_max);
 	RUN(test_lat_width);
 	RUN(test_lat_large_count);
+	RUN(test_lat_u64_max_no_overflow);
+	RUN(test_lat_count_saturates);
 	return check_failures;
 }
