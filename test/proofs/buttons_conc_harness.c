@@ -51,30 +51,39 @@ static void model_emit(struct model *m, bool pressed, u64 ts)
 	m->ring_lock_held = false;
 }
 
-static void step_irq_thread(struct model *m)
-{
-	u64 ts = nondet_u64();
-	bool level = nondet_bool();
-
-	__CPROVER_assume(ts < (1ULL << 63));
-	lock_btn(m);
-	if (debounce_edge(&m->db, ts, level))
-		model_emit(m, level, ts);
-	unlock_btn(m);
-}
-
 static void step_settle(struct model *m)
 {
 	u64 now = nondet_u64();
 	bool level = nondet_bool();
 
+	lock_btn(m);
 	__CPROVER_assume(now < (1ULL << 63) && now >= m->settle_clock);
 	m->settle_clock = now;
-	lock_btn(m);
 	if (m->db.window_open && now >= m->db.window_end_ns) {
 		if (debounce_timeout(&m->db, now, level))
 			model_emit(m, level, now);
 	}
+	unlock_btn(m);
+}
+
+static void maybe_preempt_settle(struct model *m)
+{
+	if (!m->btn_lock_held && nondet_bool())
+		step_settle(m);
+}
+
+static void step_irq_thread(struct model *m)
+{
+	u64 ts = nondet_u64();
+	bool level = nondet_bool();
+	bool emit;
+
+	__CPROVER_assume(ts < (1ULL << 63));
+	lock_btn(m);
+	emit = debounce_edge(&m->db, ts, level);
+	maybe_preempt_settle(m);
+	if (emit)
+		model_emit(m, level, ts);
 	unlock_btn(m);
 }
 
@@ -93,7 +102,7 @@ void i24_buttons_conc(void)
 			step_settle(&m);
 	}
 	__CPROVER_assert(!m.btn_lock_held && !m.ring_lock_held, "I24 locks released");
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < 8; i++) {
 		if (!emsy_ring_pop(&m.ring, &cur))
 			break;
 		if (have_prev) {

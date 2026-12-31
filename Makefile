@@ -1,6 +1,6 @@
 # Top-level gates. Run inside WSL/Linux. Targets whose sources do not exist yet are no-ops.
 SHELL := /bin/bash
-.PHONY: lint check prop prove cover vm-test pi bench ci fast
+.PHONY: lint check prop prove cover mutate vm-test pi bench ci fast
 
 lint:
 	@bash scripts/lint.sh
@@ -15,6 +15,8 @@ prove:
 	@if [ -f test/proofs/run-proofs.sh ]; then bash test/proofs/run-proofs.sh; fi
 cover:
 	@if [ -f test/unit/Makefile ]; then $(MAKE) -s -C test/unit cover; fi
+mutate:
+	@bash scripts/ci/mutation-check.sh
 vm-test:
 	@if [ -f user/Makefile ]; then $(MAKE) -s -C user; fi
 	@if [ -f scripts/vm/run-tests.sh ]; then bash scripts/build-kernel.sh vm --module-only >/dev/null && bash scripts/vm/run-tests.sh; fi
