@@ -14,6 +14,7 @@ SRC_prop_latency  := $(USR)/latency.c
 SRC_prop_sysstat  := $(USR)/sysstat.c
 SRC_prop_menu     := $(USR)/menu.c
 SRC_prop_screen   := $(USR)/screen.c
+SRC_prop_clockfmt := $(USR)/clockfmt.c
 
 PROPS := $(patsubst %.c,%,$(wildcard prop_*.c))
 BINS := $(addprefix $(B)/,$(PROPS))
