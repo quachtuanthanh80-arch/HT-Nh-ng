@@ -13,3 +13,5 @@ latency_harness.c i19_latency_add user/latency.c
 latency_harness.c i19_latency_avg user/latency.c
 screen_harness.c i20_screen_diff user/screen.c
 menu_harness.c i21_menu_button user/menu.c
+duel_harness.c i22_duel_fairness user/duel.c
+duel_harness.c i23_duel_who_bounds user/duel.c

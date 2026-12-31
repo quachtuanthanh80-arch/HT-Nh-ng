@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <limits.h>
 #include <string.h>
 #include "check.h"
 #include "duel.h"
@@ -261,7 +262,8 @@ static void test_duel_restart(void)
 	CHECK_EQ(d.st, D_WAITING);
 	CHECK_EQ(d.res, DR_NONE);
 	CHECK_EQ(d.pressed[B], 0);
-	CHECK_EQ(d.go_at_ns, 8501 * MS);
+	CHECK_EQ(d.start_now_ns, 6001 * MS);
+	CHECK_EQ(d.wait_ns, 2500 * MS);
 }
 
 static void test_duel_ignores_ok_while_running(void)
@@ -270,7 +272,8 @@ static void test_duel_ignores_ok_while_running(void)
 
 	waiting(&d);
 	duel_start(&d, 2000 * MS, 2001 * MS, 4000);
-	CHECK_EQ(d.go_at_ns, 4001 * MS);
+	CHECK_EQ(d.start_now_ns, 1001 * MS);
+	CHECK_EQ(d.wait_ns, 3000 * MS);
 	at_go(&d);
 	duel_start(&d, SHOWN + 1, SHOWN + 1, 4000);
 	CHECK_EQ(d.st, D_GO);
@@ -299,6 +302,84 @@ static void test_duel_result_stays(void)
 	expect_lines(&d, "A thang!  214 ms", "B cham hon 12 ms");
 }
 
+static void test_duel_both_foul_same_ns(void)
+{
+	struct duel d;
+
+	waiting(&d);
+	duel_press(&d, B, 2000 * MS);
+	duel_press(&d, A, 2000 * MS);
+	duel_tick(&d, 2010 * MS);
+	CHECK_EQ(d.st, D_WAITING);
+	duel_tick(&d, 2050 * MS);
+	CHECK_EQ(d.st, D_DONE);
+	expect_lines(&d, "Ca hai som qua!", "OK: choi lai");
+}
+
+static void test_duel_both_foul_same_ns_at_go(void)
+{
+	struct duel d;
+
+	at_go(&d);
+	duel_press(&d, A, SHOWN - 10 * MS);
+	duel_press(&d, B, SHOWN - 10 * MS);
+	duel_tick(&d, SHOWN + 100 * MS);
+	CHECK_EQ(d.st, D_DONE);
+	expect_lines(&d, "Ca hai som qua!", "OK: choi lai");
+}
+
+static void test_duel_both_foul_a_first_b_later(void)
+{
+	struct duel d;
+
+	waiting(&d);
+	duel_press(&d, A, 2000 * MS);
+	duel_press(&d, B, 2001 * MS);
+	duel_tick(&d, 2050 * MS);
+	expect_lines(&d, "A som qua!", "B thang!");
+}
+
+static void test_duel_invalid_who_ignored(void)
+{
+	struct duel d;
+
+	at_go(&d);
+	duel_press(&d, -1, SHOWN + 10 * MS);
+	duel_press(&d, 2, SHOWN + 10 * MS);
+	CHECK_EQ(d.pressed[A], 0);
+	CHECK_EQ(d.pressed[B], 0);
+}
+
+static void test_duel_tick_while_idle(void)
+{
+	struct duel d;
+
+	duel_init(&d);
+	duel_tick(&d, 5000 * MS);
+	CHECK_EQ(d.st, D_IDLE);
+}
+
+static void test_duel_near_u64_max(void)
+{
+	struct duel d;
+
+	duel_init(&d);
+	duel_start(&d, UINT64_MAX - 1500 * MS, UINT64_MAX - 1000 * MS, 2000);
+	duel_tick(&d, UINT64_MAX - 2000 * MS);
+	duel_tick(&d, UINT64_MAX);
+	CHECK_EQ(d.st, D_WAITING);
+
+	duel_init(&d);
+	duel_start(&d, UINT64_MAX - 3000 * MS, UINT64_MAX - 3000 * MS, 2000);
+	duel_tick(&d, UINT64_MAX - 1000 * MS);
+	CHECK_EQ(d.st, D_GO_DUE);
+	duel_shown(&d, UINT64_MAX - 100 * MS);
+	duel_tick(&d, UINT64_MAX - 200 * MS);
+	duel_press(&d, A, UINT64_MAX - 50 * MS);
+	duel_tick(&d, UINT64_MAX);
+	CHECK_EQ(d.st, D_GO);
+}
+
 int main(void)
 {
 	RUN(test_duel_states_until_go);
@@ -308,6 +389,9 @@ int main(void)
 	RUN(test_duel_foul_stamped_before_shown);
 	RUN(test_duel_press_exactly_at_shown_is_valid);
 	RUN(test_duel_both_foul_earliest_loses);
+	RUN(test_duel_both_foul_same_ns);
+	RUN(test_duel_both_foul_same_ns_at_go);
+	RUN(test_duel_both_foul_a_first_b_later);
 	RUN(test_duel_no_go_after_foul);
 	RUN(test_duel_solo);
 	RUN(test_duel_late_second);
@@ -316,6 +400,9 @@ int main(void)
 	RUN(test_duel_tie);
 	RUN(test_duel_first_press_counts);
 	RUN(test_duel_stale_presses_dropped);
+	RUN(test_duel_invalid_who_ignored);
+	RUN(test_duel_tick_while_idle);
+	RUN(test_duel_near_u64_max);
 	RUN(test_duel_gap_format);
 	RUN(test_duel_restart);
 	RUN(test_duel_ignores_ok_while_running);
