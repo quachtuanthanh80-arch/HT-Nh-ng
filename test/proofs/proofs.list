@@ -11,3 +11,5 @@ bars_harness.c i17_bar_glyph user/bars.c
 clockfmt_harness.c i18_clock_normalize user/clockfmt.c
 latency_harness.c i19_latency_add user/latency.c
 latency_harness.c i19_latency_avg user/latency.c
+screen_harness.c i20_screen_diff user/screen.c
+menu_harness.c i21_menu_button user/menu.c
