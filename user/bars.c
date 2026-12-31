@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -8,26 +9,30 @@
 
 void bar_glyph(unsigned int level, unsigned char rows[8])
 {
-	/* leftmost `level` of the 5 columns: bit 4 is the leftmost pixel */
-	unsigned char row = (unsigned char)((0x1F << (5 - level)) & 0x1F);
+	unsigned char row;
 
+	if (level > 5)
+		level = 5;
+	/* leftmost `level` of the 5 columns: bit 4 is the leftmost pixel */
+	row = (unsigned char)((0x1Fu << (5u - level)) & 0x1Fu);
 	memset(rows, row, 8);
 }
 
 void bar_render(char *out, unsigned int cells, int percent)
 {
-	unsigned int units, i;
+	uint64_t units;
+	unsigned int i;
 
 	if (percent < 0)
 		percent = 0;
 	if (percent > 100)
 		percent = 100;
-	units = (unsigned int)percent * cells * 5 / 100;
+	units = ((uint64_t)(unsigned int)percent * (uint64_t)cells * 5ULL) / 100ULL;
 	for (i = 0; i < cells; i++) {
-		if (units >= (i + 1) * 5)
+		if (units >= ((uint64_t)i + 1ULL) * 5ULL)
 			out[i] = BAR_FULL;
-		else if (units > i * 5)
-			out[i] = (char)(units - i * 5);
+		else if (units > (uint64_t)i * 5ULL)
+			out[i] = (char)(units - (uint64_t)i * 5ULL);
 		else
 			out[i] = ' ';
 	}

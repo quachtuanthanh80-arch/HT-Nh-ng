@@ -5,7 +5,7 @@
 
 #include "sysstat.h"
 
-/* part * 100 / whole without overflow, clamped to 0..100 (I8). Callers ensure whole > 0. */
+/* part * 100 / whole without overflow, in 0..100 (I8). Callers ensure whole > 0. */
 static int pct_of(unsigned long long part, unsigned long long whole)
 {
 	unsigned long long q;
@@ -16,26 +16,47 @@ static int pct_of(unsigned long long part, unsigned long long whole)
 		q = part * 100 / whole;
 	else
 		q = part / (whole / 100);	/* whole > part > ULLONG_MAX/100, so whole/100 > 0 */
-	return q > 100 ? 100 : (int)q;
+	return (int)q;
+}
+
+static const char *find_line(const char *text, const char *prefix)
+{
+	size_t len = strlen(prefix);
+	const char *line = text;
+
+	while (line && strncmp(line, prefix, len)) {
+		line = strchr(line, '\n');
+		if (line)
+			line++;
+	}
+	return line;
+}
+
+int sysstat_sum_cpu(const unsigned long long v[8], struct cpu_sample *out)
+{
+	unsigned long long total = 0;
+	int i;
+
+	for (i = 0; i < 8; i++) {
+		if (v[i] > ULLONG_MAX - total)
+			return -1;
+		total += v[i];
+	}
+	/* user nice system idle iowait irq softirq steal */
+	out->total = total;
+	out->busy = total - v[3] - v[4];
+	return 0;
 }
 
 int parse_proc_stat(const char *text, struct cpu_sample *out)
 {
 	unsigned long long v[8];
-	const char *line = text;
+	const char *line = find_line(text, "cpu ");
 
-	while (line && strncmp(line, "cpu ", 4)) {
-		line = strchr(line, '\n');
-		if (line)
-			line++;
-	}
 	if (!line || sscanf(line + 4, "%llu %llu %llu %llu %llu %llu %llu %llu",
 			    &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7]) != 8)
 		return -1;
-	/* user nice system idle iowait irq softirq steal */
-	out->total = v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7];
-	out->busy = out->total - v[3] - v[4];
-	return 0;
+	return sysstat_sum_cpu(v, out);
 }
 
 int cpu_percent(const struct cpu_sample *prev, const struct cpu_sample *cur)
@@ -47,7 +68,7 @@ int cpu_percent(const struct cpu_sample *prev, const struct cpu_sample *cur)
 
 static int meminfo_field(const char *text, const char *name, unsigned long long *val)
 {
-	const char *p = strstr(text, name);
+	const char *p = find_line(text, name);
 
 	return p && sscanf(p + strlen(name), " %llu", val) == 1 ? 0 : -1;
 }

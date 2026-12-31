@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
+#include <limits.h>
 #include <string.h>
 #include "check.h"
 #include "bars.h"
@@ -19,6 +20,9 @@ static void test_bar_render(void)
 	CHECK(memcmp(b, "\x05\x05\x05\x05\x05\x05\x05\x05", 8) == 0);
 	bar_render(b, 8, -4);
 	CHECK(memcmp(b, "        ", 8) == 0);
+	memset(b, 'z', sizeof(b));
+	bar_render(b, 0, 50);
+	CHECK_EQ(b[0], 'z');
 }
 
 static void test_bar_glyph(void)
@@ -26,10 +30,19 @@ static void test_bar_glyph(void)
 	unsigned char rows[8];
 	int i;
 
+	bar_glyph(0, rows);
+	for (i = 0; i < 8; i++)
+		CHECK_EQ(rows[i], 0x00);
 	bar_glyph(3, rows);
 	for (i = 0; i < 8; i++)
 		CHECK_EQ(rows[i], 0x1C);
 	bar_glyph(5, rows);
+	for (i = 0; i < 8; i++)
+		CHECK_EQ(rows[i], 0x1F);
+	bar_glyph(6, rows);
+	for (i = 0; i < 8; i++)
+		CHECK_EQ(rows[i], 0x1F);
+	bar_glyph(UINT_MAX, rows);
 	for (i = 0; i < 8; i++)
 		CHECK_EQ(rows[i], 0x1F);
 }

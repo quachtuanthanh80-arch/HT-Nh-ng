@@ -70,11 +70,13 @@ Test-side bugs found while making these checks honest: `timestamps_monotonic` pa
 
 | ID | Invariant | Code | Verified by | Status |
 |----|-----------|------|-------------|--------|
-| I8 | `cpu_percent` returns 0..100 for every pair of 64-bit samples, with no overflow and no division by zero | `user/sysstat.c` | proof (`i8_cpu_percent`), property P6 | proved; mutant (plain `part * 100 / whole`) caught by CBMC: unsigned overflow |
-| I10 | `bar_render(cells <= 16, any int percent)` writes exactly `cells` bytes, each ' ' or glyph 1..5 | `user/bars.c` | proof (`i10_bar_render`) | proved |
-| P4 | Lit fifths of a bar never decrease as the percentage grows | `user/bars.c` | property (`prop_bars`) | tested |
+| I8 | `cpu_percent` returns 0..100 for every pair of 64-bit samples, with no overflow and no division by zero (dead `q > 100` clamp removed, proved directly) | `user/sysstat.c` | proof (`i8_cpu_percent`), property P6 | proved; mutant (plain `part * 100 / whole`) caught by CBMC: unsigned overflow |
+| I10 | `bar_render(cells <= 16, any int percent)` writes exactly `cells` bytes, each ' ' or glyph 1..5; `units` widened to `uint64_t` (C7) | `user/bars.c` | proof (`i10_bar_render`) | proved |
+| I16 | `sysstat_sum_cpu` returns `-1` on 64-bit sum overflow, else `0` with `busy <= total`; `find_line` matches keys only at line start (C8) | `user/sysstat.c` | proof (`i16_sysstat_sum_cpu`), property P6, `test_parse_proc_stat`, `test_parse_meminfo` | proved |
+| I17 | `bar_glyph(level)` clamps `level > 5` so shift is never UB; all 8 rows equal and `<= 0x1F` (C7) | `user/bars.c` | proof (`i17_bar_glyph`), property P4, `test_bar_glyph` | proved |
+| P4 | Lit fifths of a bar never decrease as the percentage grows; `bar_glyph` stays in 0..0x1F; `res_render` fills 16 cells | `user/bars.c` | property (`prop_bars`) | tested |
 | P5 | Duel: the winner has the smaller time stamp whatever order the presses were read in; a player whose press is stamped before "BAM!" was shown never beats one who waited; the earliest foul loses | `user/duel.c` | property (`prop_duel`), `test_duel_*`, VM `menu_duel` | tested; replaces the one-player rule of `reaction.c` (removed 2026-12-30) |
-| P6 | Any samples, including counters going backwards, give 0..100; backwards or stalled counters give 0 | `user/sysstat.c` | property (`prop_sysstat`) | tested |
+| P6 | Any samples, including counters going backwards, give 0..100; backwards or stalled counters give 0; CPU sums never overflow; meminfo ignores suffix-colliding keys | `user/sysstat.c` | property (`prop_sysstat`) | tested |
 | P7 | Menu selection stays in 0..3; BACK from any screen returns to the menu | `user/menu.c` | property (`prop_menu`) | tested |
 | P8 | Applying `screen_diff(old, new)` to old gives new; writes stay in 16 columns, <= 8 writes, no write carries more than 2 unchanged cells | `user/screen.c` | property (`prop_screen`) | tested |
 | P9 | Latency statistics: average <= maximum; both lines fit 16 cells for any samples | `user/latency.c` | property (`prop_latency`) | tested |
